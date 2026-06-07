@@ -782,12 +782,135 @@ void main() {
       'playerStates': _payload('match_found')['playerStates'],
     }));
     await tester.pump();
+
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('online_status')),
+            matching: find.text('Victory')),
+        findsOneWidget);
+    expect(completed, isNull);
+
+    await tester.pump(const Duration(milliseconds: 1999));
+    expect(completed, isNull);
+
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
 
     expect(completed?.outcome, MatchOutcome.win);
     expect(completed?.showScores, isFalse);
     expect(completed?.selfScore, 0);
     expect(completed?.opponentScore, 0);
+  });
+
+  testWidgets('online screen waits for board animation before game over delay',
+      (tester) async {
+    final fake = _FakeConnection();
+    MatchResult? completed;
+    final matchmaking = MatchmakingClient(
+      baseUrl: 'http://backend.test',
+      postFn: (_, {headers, body}) async => http.Response(
+        jsonEncode({
+          'roomToken': 'room-token',
+          'expiresAt': 123,
+          'mode': 'turn_based',
+        }),
+        200,
+      ),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: OnlineGameScreen(
+        sessionToken: 'session-token',
+        backendUrl: 'http://backend.test',
+        mode: MatchmakingMode.turnBased,
+        characterId: 'cat',
+        matchmaking: matchmaking,
+        connectionFactory: ({required roomToken, required serverUrl}) => fake,
+        onLeave: () {},
+        onMatchComplete: (result) => completed = result,
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 10));
+
+    fake.matchFoundController.add(
+      BoardDeltaMatchFoundDto.fromJson(_payload('match_found')),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+
+    fake.moveResolvedController.add(
+      MoveResolvedDto.fromJson(_payload('move_resolved')),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+
+    fake.gameOverController.add(GameOverDto.fromJson({
+      'loserId': 'player-b',
+      'loserReason': 'hp',
+      'playerStates': _payload('match_found')['playerStates'],
+    }));
+    await tester.pump();
+
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('online_status')),
+            matching: find.text('Victory')),
+        findsOneWidget);
+    expect(completed, isNull);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(completed, isNull);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+
+    expect(completed?.outcome, MatchOutcome.win);
+  });
+
+  testWidgets('online screen cancels delayed game over completion on dispose',
+      (tester) async {
+    final fake = _FakeConnection();
+    var completions = 0;
+    final matchmaking = MatchmakingClient(
+      baseUrl: 'http://backend.test',
+      postFn: (_, {headers, body}) async => http.Response(
+        jsonEncode({
+          'roomToken': 'room-token',
+          'expiresAt': 123,
+          'mode': 'turn_based',
+        }),
+        200,
+      ),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: OnlineGameScreen(
+        sessionToken: 'session-token',
+        backendUrl: 'http://backend.test',
+        mode: MatchmakingMode.turnBased,
+        characterId: 'cat',
+        matchmaking: matchmaking,
+        connectionFactory: ({required roomToken, required serverUrl}) => fake,
+        onLeave: () {},
+        onMatchComplete: (_) => completions++,
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 10));
+
+    fake.matchFoundController.add(
+      BoardDeltaMatchFoundDto.fromJson(_payload('match_found')),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+
+    fake.gameOverController.add(GameOverDto.fromJson({
+      'loserId': 'player-b',
+      'loserReason': 'hp',
+      'playerStates': _payload('match_found')['playerStates'],
+    }));
+    await tester.pump();
+
+    await tester.pumpWidget(const MaterialApp(home: Placeholder()));
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(completions, 0);
   });
 
   testWidgets('online screen submits immediate and targeted skills',

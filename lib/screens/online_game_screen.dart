@@ -53,6 +53,8 @@ class OnlineGameScreen extends StatefulWidget {
 }
 
 class _OnlineGameScreenState extends State<OnlineGameScreen> {
+  static const _matchCompleteDelay = Duration(seconds: 2);
+
   BoardDeltaConnection? _connection;
   final List<StreamSubscription<dynamic>> _subs = [];
 
@@ -78,7 +80,9 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
   Map<String, String> _characters = const {};
   DateTime _playerStatesSyncedAt = DateTime.now();
   Timer? _staminaTicker;
+  Timer? _matchCompleteDelayTimer;
   CharacterSkill? _targetingSkill;
+  MatchResult? _pendingMatchCompleteResult;
 
   @override
   void initState() {
@@ -245,16 +249,15 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
       ..add(connection.gameOver.listen((dto) {
         final result = _resultFromGameOver(dto);
         setState(() {
-          _queuedResolvedMoves.clear();
           _acceptPlayerStates(dto.playerStates);
           _pendingMove = false;
-          _boardAnimating = false;
-          _boardAnimation = null;
           _selected = null;
+          _targetingSkill = null;
+          _pendingMatchCompleteResult = result;
           _status = _gameOverText(dto);
           _notice = _status;
         });
-        _reportMatchComplete(result);
+        _maybeScheduleMatchCompleteAfterAnimations();
         _syncStaminaTicker();
       }))
       ..add(connection.errors.listen((message) {
@@ -527,6 +530,30 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     setState(() {
       _boardAnimating = false;
     });
+    _maybeScheduleMatchCompleteAfterAnimations();
+  }
+
+  void _maybeScheduleMatchCompleteAfterAnimations() {
+    if (!mounted || _matchCompleteReported) return;
+
+    final result = _pendingMatchCompleteResult;
+    if (result == null) return;
+    if (_boardAnimating || _queuedResolvedMoves.isNotEmpty) return;
+    if (_matchCompleteDelayTimer != null) return;
+
+    _matchCompleteDelayTimer = Timer(_matchCompleteDelay, () {
+      _matchCompleteDelayTimer = null;
+      if (!mounted || _matchCompleteReported) return;
+
+      if (_boardAnimating || _queuedResolvedMoves.isNotEmpty) {
+        _maybeScheduleMatchCompleteAfterAnimations();
+        return;
+      }
+
+      final pendingResult = _pendingMatchCompleteResult;
+      if (pendingResult == null) return;
+      _reportMatchComplete(pendingResult);
+    });
   }
 
   String _turnStatus() {
@@ -621,6 +648,9 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
       _activePlayerId != null &&
       _myPlayerId == _activePlayerId;
 
+  bool get _matchCompletionPending =>
+      _pendingMatchCompleteResult != null && !_matchCompleteReported;
+
   void _acceptPlayerStates(Map<String, PlayerStateDto> playerStates) {
     if (playerStates.isEmpty) return;
     _playerStates = playerStates;
@@ -632,6 +662,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     final shouldTick = mounted &&
         !_loading &&
         !_matchCompleteReported &&
+        _pendingMatchCompleteResult == null &&
         activePlayerId != null &&
         _playerStates.containsKey(activePlayerId);
     if (!shouldTick) {
@@ -766,7 +797,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
   }
 
   void _handleSkillActivate(CharacterSkill skill) {
-    if (!_isMyTurn || _roomId == null) return;
+    if (_matchCompletionPending || !_isMyTurn || _roomId == null) return;
     if (skill.needsTarget) {
       setState(() {
         _targetingSkill = skill;
@@ -786,7 +817,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
   }
 
   void _handleSelectionChanged(BoardPosition? selected) {
-    if (_pendingMove || _boardAnimating) return;
+    if (_pendingMove || _boardAnimating || _matchCompletionPending) return;
     if (!_isMyTurn) {
       setState(() => _notice = 'Opponent turn');
       return;
@@ -816,7 +847,10 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     final c1 = request.from.col;
     final r2 = request.to.row;
     final c2 = request.to.col;
-    if (board == null || _boardAnimating || !board.isAdjacent(r1, c1, r2, c2)) {
+    if (board == null ||
+        _boardAnimating ||
+        _matchCompletionPending ||
+        !board.isAdjacent(r1, c1, r2, c2)) {
       return;
     }
     _submitSwap(request);
@@ -826,7 +860,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     final roomId = _roomId;
     final connection = _connection;
     if (roomId == null || connection == null) return;
-    if (_pendingMove || _boardAnimating) return;
+    if (_pendingMove || _boardAnimating || _matchCompletionPending) return;
     if (!_isMyTurn) {
       setState(() => _notice = 'Opponent turn');
       return;
@@ -879,6 +913,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
   @override
   void dispose() {
     _staminaTicker?.cancel();
+    _matchCompleteDelayTimer?.cancel();
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }
@@ -946,8 +981,10 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
                           child: FlameMatchBoard(
                             board: board,
                             selected: _selected,
-                            disabled:
-                                _pendingMove || _boardAnimating || !_isMyTurn,
+                            disabled: _pendingMove ||
+                                _boardAnimating ||
+                                _matchCompletionPending ||
+                                !_isMyTurn,
                             highlightTurn: _isMyTurn,
                             animation: _boardAnimation,
                             onAnimationComplete: _handleBoardAnimationComplete,
