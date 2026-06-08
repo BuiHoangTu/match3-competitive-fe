@@ -326,6 +326,48 @@ class SkillRejectedDto {
       SkillRejectedDto(reason: json['reason']?.toString() ?? 'rejected');
 }
 
+class LevelUpDto {
+  const LevelUpDto({
+    required this.playerId,
+    required this.newLevel,
+    required this.playerStates,
+  });
+
+  final String playerId;
+  final int newLevel;
+  final Map<String, PlayerStateDto> playerStates;
+
+  factory LevelUpDto.fromJson(Map<String, dynamic> json) => LevelUpDto(
+        playerId: json['playerId'] as String,
+        newLevel: _readInt(json, 'newLevel'),
+        playerStates: _parsePlayerStates(json['playerStates']),
+      );
+}
+
+class XpAwardedDto {
+  const XpAwardedDto({
+    required this.playerId,
+    required this.xpDelta,
+    required this.newXp,
+    required this.newLevel,
+    required this.expToNext,
+  });
+
+  final String playerId;
+  final int xpDelta;
+  final int newXp;
+  final int newLevel;
+  final int expToNext;
+
+  factory XpAwardedDto.fromJson(Map<String, dynamic> json) => XpAwardedDto(
+        playerId: json['playerId'] as String,
+        xpDelta: _readInt(json, 'xpDelta'),
+        newXp: _readInt(json, 'newXp'),
+        newLevel: _readInt(json, 'newLevel'),
+        expToNext: _readInt(json, 'expToNext'),
+      );
+}
+
 Map<String, PlayerStateDto> _parsePlayerStates(Object? raw) {
   if (raw == null) return const {};
   final map = raw as Map<String, dynamic>;

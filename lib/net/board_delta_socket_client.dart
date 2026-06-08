@@ -15,6 +15,8 @@ abstract class BoardDeltaConnection {
   Stream<SwapFizzledDto> get swapFizzled;
   Stream<GameOverDto> get gameOver;
   Stream<SkillRejectedDto> get skillRejected;
+  Stream<LevelUpDto> get levelUp;
+  Stream<XpAwardedDto> get xpAwarded;
   Stream<String> get errors;
 
   void connect();
@@ -75,6 +77,8 @@ class SocketIoBoardDeltaConnection implements BoardDeltaConnection {
   final _swapFizzled = StreamController<SwapFizzledDto>.broadcast();
   final _gameOver = StreamController<GameOverDto>.broadcast();
   final _skillRejected = StreamController<SkillRejectedDto>.broadcast();
+  final _levelUp = StreamController<LevelUpDto>.broadcast();
+  final _xpAwarded = StreamController<XpAwardedDto>.broadcast();
   final _errors = StreamController<String>.broadcast();
 
   @override
@@ -100,6 +104,12 @@ class SocketIoBoardDeltaConnection implements BoardDeltaConnection {
 
   @override
   Stream<SkillRejectedDto> get skillRejected => _skillRejected.stream;
+
+  @override
+  Stream<LevelUpDto> get levelUp => _levelUp.stream;
+
+  @override
+  Stream<XpAwardedDto> get xpAwarded => _xpAwarded.stream;
 
   @override
   Stream<String> get errors => _errors.stream;
@@ -135,6 +145,12 @@ class SocketIoBoardDeltaConnection implements BoardDeltaConnection {
     _socket.on('skill_rejected', (data) {
       _decode(
           data, (json) => _skillRejected.add(SkillRejectedDto.fromJson(json)));
+    });
+    _socket.on('level_up', (data) {
+      _decode(data, (json) => _levelUp.add(LevelUpDto.fromJson(json)));
+    });
+    _socket.on('xp_awarded', (data) {
+      _decode(data, (json) => _xpAwarded.add(XpAwardedDto.fromJson(json)));
     });
     _socket.on('connect_error', (data) {
       final message = data.toString();
@@ -222,6 +238,8 @@ class SocketIoBoardDeltaConnection implements BoardDeltaConnection {
     unawaited(_swapFizzled.close());
     unawaited(_gameOver.close());
     unawaited(_skillRejected.close());
+    unawaited(_levelUp.close());
+    unawaited(_xpAwarded.close());
     unawaited(_errors.close());
   }
 }

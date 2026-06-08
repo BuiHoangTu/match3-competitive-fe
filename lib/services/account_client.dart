@@ -105,6 +105,28 @@ class AccountMatchHistoryEntry {
   }
 }
 
+class AccountProgress {
+  const AccountProgress({
+    required this.xp,
+    required this.level,
+    required this.expToNext,
+    required this.defaultCharacterId,
+  });
+
+  final int xp;
+  final int level;
+  final int expToNext;
+  final String defaultCharacterId;
+
+  factory AccountProgress.fromJson(Map<String, dynamic> json) =>
+      AccountProgress(
+        xp: _readInt(json, 'xp'),
+        level: _readInt(json, 'level'),
+        expToNext: _readInt(json, 'expToNext'),
+        defaultCharacterId: json['defaultCharacterId'] as String,
+      );
+}
+
 class AccountClient {
   AccountClient({
     required this.baseUrl,
@@ -201,6 +223,70 @@ class AccountClient {
         AccountMatchHistoryEntry.fromJson(row as Map<String, dynamic>),
     ];
   }
+
+  Future<AccountProgress> progress({required String sessionToken}) async {
+    final uri = Uri.parse('$baseUrl/user/progress');
+    late http.Response response;
+    try {
+      response = await _get(
+        uri,
+        headers: {'Authorization': 'Bearer $sessionToken'},
+      );
+    } on Exception catch (e) {
+      throw AccountDeleteTransportError('Network error: $e');
+    }
+
+    if (response.statusCode == 401) {
+      throw const AccountDeleteAuthRejected('sessionToken rejected by server');
+    }
+    if (response.statusCode != 200) {
+      throw AccountDeleteTransportError(
+        'Unexpected status ${response.statusCode}: ${response.body}',
+      );
+    }
+    return AccountProgress.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<AccountProgress> setDefaultCharacter({
+    required String sessionToken,
+    required String characterId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/user/progress/default-character');
+    late http.Response response;
+    try {
+      response = await _post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $sessionToken',
+        },
+        body: jsonEncode({'characterId': characterId}),
+      );
+    } on Exception catch (e) {
+      throw AccountDeleteTransportError('Network error: $e');
+    }
+
+    if (response.statusCode == 401) {
+      throw const AccountDeleteAuthRejected('sessionToken rejected by server');
+    }
+    if (response.statusCode != 200) {
+      throw AccountDeleteTransportError(
+        'Unexpected status ${response.statusCode}: ${response.body}',
+      );
+    }
+    return AccountProgress.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+}
+
+int _readInt(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value is int) return value;
+  if (value is num && value % 1 == 0) return value.toInt();
+  throw FormatException('Expected integer "$key"');
 }
 
 String _readFallbackCharacterId(

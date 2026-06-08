@@ -264,6 +264,42 @@ GoRouter createRouter({
     }
   }
 
+  Future<String?> loadDefaultCharacter() async {
+    final tok = auth.sessionToken;
+    if (tok != null) {
+      try {
+        final progress = await account.progress(sessionToken: tok);
+        await characterPreference.setDefaultCharacter(
+          progress.defaultCharacterId,
+        );
+        return progress.defaultCharacterId;
+      } catch (e) {
+        developer.log(
+          'Falling back to local character preference: $e',
+          name: 'router',
+        );
+      }
+    }
+    return characterPreference.getDefaultCharacter();
+  }
+
+  Future<void> saveDefaultCharacter(String characterId) async {
+    await characterPreference.setDefaultCharacter(characterId);
+    final tok = auth.sessionToken;
+    if (tok == null) return;
+    try {
+      await account.setDefaultCharacter(
+        sessionToken: tok,
+        characterId: characterId,
+      );
+    } catch (e) {
+      developer.log(
+        'Server default character update failed: $e',
+        name: 'router',
+      );
+    }
+  }
+
   Future<void> launchQueuedPvp(
     BuildContext ctx, {
     required void Function(VoidCallback? cancel) onCancelReady,
@@ -276,8 +312,7 @@ GoRouter createRouter({
       return;
     }
 
-    final characterId =
-        await characterPreference.getDefaultCharacter() ?? 'cat';
+    final characterId = await loadDefaultCharacter() ?? 'cat';
     if (!ctx.mounted) return;
 
     final completer = Completer<_OnlineMatchLaunch>();
@@ -494,8 +529,7 @@ GoRouter createRouter({
               return;
             }
 
-            final characterId =
-                await characterPreference.getDefaultCharacter() ?? 'cat';
+            final characterId = await loadDefaultCharacter() ?? 'cat';
             if (!ctx.mounted) return;
             if (mode == 'pve') {
               ctx.goNamed(Routes.pve, extra: characterId);
@@ -585,7 +619,7 @@ GoRouter createRouter({
               'Launching game mode=$mode characterId=$selectedCharacterId',
               name: 'router',
             );
-            await characterPreference.setDefaultCharacter(selectedCharacterId);
+            await saveDefaultCharacter(selectedCharacterId);
             if (!ctx.mounted) return;
 
             final tok = auth.sessionToken;
@@ -610,7 +644,7 @@ GoRouter createRouter({
             context,
             state,
             CharacterSelectScreen(
-              onLoadDefault: characterPreference.getDefaultCharacter,
+              onLoadDefault: loadDefaultCharacter,
               onConfirm: (characterId) => launchGame(context, characterId),
               onBack: () => context.goNamed(Routes.home),
             ),
@@ -696,6 +730,7 @@ GoRouter createRouter({
               sessionToken: tok,
               backendUrl: backendUrl,
               matchmaking: mm,
+              accountClient: account,
               connectionFactory: boardDeltaConnectionFactory,
               onLeave: () => context.goNamed(Routes.home),
               characterId: characterId,

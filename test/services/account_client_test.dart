@@ -166,4 +166,69 @@ void main() {
       );
     });
   });
+
+  group('AccountClient.progress', () {
+    test('GET /user/progress decodes default character and xp fields',
+        () async {
+      Uri? capturedUri;
+      final client = AccountClient(
+        baseUrl: 'http://test',
+        getFn: (uri, {headers}) async {
+          capturedUri = uri;
+          return http.Response(
+            '''
+{
+  "xp": 120,
+  "level": 2,
+  "expToNext": 200,
+  "defaultCharacterId": "cat"
+}
+''',
+            200,
+          );
+        },
+      );
+
+      final progress = await client.progress(sessionToken: 'abcdef');
+
+      expect(capturedUri?.path, '/user/progress');
+      expect(progress.xp, 120);
+      expect(progress.level, 2);
+      expect(progress.expToNext, 200);
+      expect(progress.defaultCharacterId, 'cat');
+    });
+
+    test('POST /user/progress/default-character sends character id',
+        () async {
+      Uri? capturedUri;
+      Object? capturedBody;
+      final client = AccountClient(
+        baseUrl: 'http://test',
+        postFn: (uri, {headers, body}) async {
+          capturedUri = uri;
+          capturedBody = body;
+          return http.Response(
+            '''
+{
+  "xp": 0,
+  "level": 1,
+  "expToNext": 100,
+  "defaultCharacterId": "cat"
+}
+''',
+            200,
+          );
+        },
+      );
+
+      final progress = await client.setDefaultCharacter(
+        sessionToken: 'abcdef',
+        characterId: 'cat',
+      );
+
+      expect(capturedUri?.path, '/user/progress/default-character');
+      expect(capturedBody, '{"characterId":"cat"}');
+      expect(progress.defaultCharacterId, 'cat');
+    });
+  });
 }

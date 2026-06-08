@@ -5,6 +5,7 @@ import '../models/match_result.dart';
 import '../net/board_delta_socket_client.dart';
 import '../net/matchmaking_socket_client.dart';
 import '../services/character_preference.dart';
+import '../services/account_client.dart';
 import '../services/matchmaking_client.dart';
 import '../widgets/matchmaking_waiting_panel.dart';
 import 'character_select_screen.dart';
@@ -45,6 +46,7 @@ class PvpScreen extends StatefulWidget {
     this.characterId,
     this.roomToken,
     this.roomTokenExpiresAt,
+    this.accountClient,
     this.awaitingCharacterSelection = false,
     this.connectionFactory = createSocketIoBoardDeltaConnection,
     this.matchmakingQueueConnectionFactory = _defaultQueueConnectionFactory,
@@ -58,6 +60,7 @@ class PvpScreen extends StatefulWidget {
   final String? characterId;
   final String? roomToken;
   final int? roomTokenExpiresAt;
+  final AccountClient? accountClient;
   final bool awaitingCharacterSelection;
   final BoardDeltaConnectionFactory connectionFactory;
   final MatchmakingQueueConnectionFactory matchmakingQueueConnectionFactory;
@@ -81,6 +84,9 @@ class _PvpScreenState extends State<PvpScreen> {
   StreamSubscription<dynamic>? _matchConfirmedSub;
   StreamSubscription<dynamic>? _matchCancelledSub;
   StreamSubscription<dynamic>? _matchErrorSub;
+
+  AccountClient get _account =>
+      widget.accountClient ?? AccountClient(baseUrl: widget.backendUrl);
 
   @override
   void initState() {
@@ -246,6 +252,32 @@ class _PvpScreenState extends State<PvpScreen> {
     });
   }
 
+  Future<String?> _loadDefaultCharacter() async {
+    try {
+      final progress = await _account.progress(
+        sessionToken: widget.sessionToken,
+      );
+      await _characterPreference.setDefaultCharacter(
+        progress.defaultCharacterId,
+      );
+      return progress.defaultCharacterId;
+    } catch (_) {
+      return _characterPreference.getDefaultCharacter();
+    }
+  }
+
+  Future<void> _saveDefaultCharacter(String characterId) async {
+    await _characterPreference.setDefaultCharacter(characterId);
+    try {
+      await _account.setDefaultCharacter(
+        sessionToken: widget.sessionToken,
+        characterId: characterId,
+      );
+    } catch (_) {
+      // The matchmaking confirm path also persists this on the server.
+    }
+  }
+
   // ── Match complete ─────────────────────────────────────────────────────
 
   void _onMatchComplete(MatchResult result) {
@@ -290,9 +322,9 @@ class _PvpScreenState extends State<PvpScreen> {
 
       case _PvpPhase.selecting:
         return CharacterSelectScreen(
-          onLoadDefault: _characterPreference.getDefaultCharacter,
+          onLoadDefault: _loadDefaultCharacter,
           onConfirm: (characterId) async {
-            await _characterPreference.setDefaultCharacter(characterId);
+            await _saveDefaultCharacter(characterId);
             if (mounted) _onCharacterConfirmed(characterId);
           },
           onBack: _cancelMatchmaking,

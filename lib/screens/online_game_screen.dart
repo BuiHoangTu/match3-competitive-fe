@@ -274,6 +274,22 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
           _targetingSkill = null;
           _notice = 'Skill failed: ${dto.reason}';
         });
+      }))
+      ..add(connection.levelUp.listen((dto) {
+        setState(() {
+          _acceptPlayerStates(dto.playerStates);
+          _notice = dto.playerId == _myPlayerId
+              ? 'Level up! Lv ${dto.newLevel}'
+              : 'Opponent leveled up.';
+        });
+      }))
+      ..add(connection.xpAwarded.listen((dto) {
+        if (dto.playerId != _myPlayerId) return;
+        setState(() {
+          _notice = dto.xpDelta > 0
+              ? '+${dto.xpDelta} XP earned'
+              : 'No XP earned';
+        });
       }));
   }
 
@@ -767,10 +783,8 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
   void _reportMatchComplete(MatchResult result) {
     if (_matchCompleteReported) return;
     _matchCompleteReported = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      widget.onMatchComplete?.call(result);
-    });
+    if (!mounted) return;
+    widget.onMatchComplete?.call(result);
   }
 
   void _showPlayerDetail(
@@ -937,9 +951,9 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 16),
             child: Center(
+              key: const Key('online_status'),
               child: Text(
                 _status,
-                key: const Key('online_status'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),

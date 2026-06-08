@@ -32,6 +32,8 @@ class _FakeConnection implements BoardDeltaConnection {
   final errorsController = StreamController<String>.broadcast();
   final skillRejectedController =
       StreamController<SkillRejectedDto>.broadcast();
+  final levelUpController = StreamController<LevelUpDto>.broadcast();
+  final xpAwardedController = StreamController<XpAwardedDto>.broadcast();
 
   bool connected = false;
   bool forfeited = false;
@@ -62,6 +64,12 @@ class _FakeConnection implements BoardDeltaConnection {
 
   @override
   Stream<SkillRejectedDto> get skillRejected => skillRejectedController.stream;
+
+  @override
+  Stream<LevelUpDto> get levelUp => levelUpController.stream;
+
+  @override
+  Stream<XpAwardedDto> get xpAwarded => xpAwardedController.stream;
 
   @override
   Stream<String> get errors => errorsController.stream;
@@ -131,6 +139,8 @@ class _FakeConnection implements BoardDeltaConnection {
     swapFizzledController.close();
     gameOverController.close();
     skillRejectedController.close();
+    levelUpController.close();
+    xpAwardedController.close();
     errorsController.close();
   }
 }
@@ -790,10 +800,11 @@ void main() {
         findsOneWidget);
     expect(completed, isNull);
 
-    await tester.pump(const Duration(milliseconds: 1999));
+    await tester.pump(const Duration(milliseconds: 1000));
     expect(completed, isNull);
 
-    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pump();
     await tester.pump();
 
     expect(completed?.outcome, MatchOutcome.win);
@@ -856,10 +867,11 @@ void main() {
         findsOneWidget);
     expect(completed, isNull);
 
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
     expect(completed, isNull);
 
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
     await tester.pump();
 
     expect(completed?.outcome, MatchOutcome.win);
@@ -1220,5 +1232,69 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pump(const Duration(milliseconds: 250));
     expect(left, isTrue);
+  });
+
+  testWidgets('online screen handles level-up and XP-awarded events',
+      (tester) async {
+    final fake = _FakeConnection();
+    final matchmaking = MatchmakingClient(
+      baseUrl: 'http://backend.test',
+      postFn: (_, {headers, body}) async => http.Response(
+        jsonEncode({
+          'roomToken': 'room-token',
+          'expiresAt': 123,
+          'mode': 'turn_based',
+        }),
+        200,
+      ),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: OnlineGameScreen(
+        sessionToken: 'session-token',
+        backendUrl: 'http://backend.test',
+        mode: MatchmakingMode.turnBased,
+        characterId: 'cat',
+        matchmaking: matchmaking,
+        connectionFactory: ({required roomToken, required serverUrl}) => fake,
+        onLeave: () {},
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 10));
+
+    final found = BoardDeltaMatchFoundDto.fromJson(_payload('match_found'));
+    fake.matchFoundController.add(found);
+    await tester.pump(const Duration(milliseconds: 10));
+
+    final updatedSelf = found.playerStates['player-a']!.copyWith(
+      lv: 2,
+      exp: 0,
+      expToNext: 200,
+      health: 110,
+      maxHealth: 110,
+      atk: 12,
+    );
+    fake.levelUpController.add(LevelUpDto(
+      playerId: 'player-a',
+      newLevel: 2,
+      playerStates: {
+        ...found.playerStates,
+        'player-a': updatedSelf,
+      },
+    ));
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(find.text('Level up! Lv 2'), findsOneWidget);
+
+    fake.xpAwardedController.add(const XpAwardedDto(
+      playerId: 'player-a',
+      xpDelta: 12,
+      newXp: 112,
+      newLevel: 2,
+      expToNext: 200,
+    ));
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(find.text('+12 XP earned'), findsOneWidget);
   });
 }

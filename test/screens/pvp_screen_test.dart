@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:shell/net/matchmaking_socket_client.dart';
 import 'package:shell/screens/pvp_screen.dart';
+import 'package:shell/services/account_client.dart';
 import 'package:shell/services/matchmaking_client.dart';
 
 class _FakeQueueConnection implements MatchmakingQueueConnection {
@@ -71,6 +72,27 @@ void main() {
       home: PvpScreen(
         sessionToken: 'session-token',
         backendUrl: 'http://backend.test',
+        accountClient: AccountClient(
+          baseUrl: 'http://backend.test',
+          getFn: (_, {headers}) async => http.Response(
+            jsonEncode({
+              'xp': 0,
+              'level': 1,
+              'expToNext': 100,
+              'defaultCharacterId': 'cat',
+            }),
+            200,
+          ),
+          postFn: (_, {headers, body}) async => http.Response(
+            jsonEncode({
+              'xp': 0,
+              'level': 1,
+              'expToNext': 100,
+              'defaultCharacterId': 'cat',
+            }),
+            200,
+          ),
+        ),
         matchmaking: matchmaking,
         awaitingCharacterSelection: true,
         matchmakingQueueConnectionFactory: ({
