@@ -88,6 +88,21 @@ class _PvpQueueCancelled implements Exception {
   const _PvpQueueCancelled();
 }
 
+typedef MatchmakingQueueConnectionFactory = MatchmakingQueueConnection
+    Function({
+  required String serverUrl,
+  required String sessionToken,
+});
+
+MatchmakingQueueConnection _createMatchmakingQueueConnection({
+  required String serverUrl,
+  required String sessionToken,
+}) =>
+    MatchmakingSocketClient(
+      serverUrl: serverUrl,
+      sessionToken: sessionToken,
+    );
+
 // ---------------------------------------------------------------------------
 // Auth state interface
 // ---------------------------------------------------------------------------
@@ -191,6 +206,8 @@ GoRouter createRouter({
   AccountClient? accountClient,
   LocalAuthService? localAuth,
   MatchmakingClient? matchmaking,
+  MatchmakingQueueConnectionFactory matchmakingQueueConnectionFactory =
+      _createMatchmakingQueueConnection,
   BoardDeltaConnectionFactory boardDeltaConnectionFactory =
       createSocketIoBoardDeltaConnection,
 }) {
@@ -201,10 +218,39 @@ GoRouter createRouter({
   final account = accountClient ?? AccountClient(baseUrl: backendUrl);
   final mm = matchmaking ?? MatchmakingClient(baseUrl: backendUrl);
   const characterPreference = CharacterPreference();
+  final rootNavigatorKey = GlobalKey<NavigatorState>();
 
   void showUnderDevelopment(BuildContext ctx, String which) {
     ScaffoldMessenger.of(ctx).showSnackBar(
       SnackBar(content: Text('$which sign-in is under development')),
+    );
+  }
+
+  Future<void> showSignedOutDialog(BuildContext ctx) async {
+    if (!ctx.mounted) return;
+    ScaffoldMessenger.maybeOf(ctx)?.hideCurrentSnackBar();
+    final dialogHostContext = rootNavigatorKey.currentContext;
+    if (dialogHostContext == null) return;
+    await showDialog<void>(
+      context: dialogHostContext,
+      barrierDismissible: false,
+      builder: (actionContext) => AlertDialog(
+        key: const Key('session_expired_dialog'),
+        title: const Text('Account logged out'),
+        content: const Text('Please sign in again.'),
+        actions: [
+          TextButton(
+            key: const Key('session_expired_sign_in_button'),
+            onPressed: () async {
+              Navigator.of(actionContext, rootNavigator: true).pop();
+              await auth.signOut();
+              if (!ctx.mounted) return;
+              ctx.goNamed(Routes.signIn);
+            },
+            child: const Text('Sign in'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -317,7 +363,7 @@ GoRouter createRouter({
 
     final completer = Completer<_OnlineMatchLaunch>();
     unawaited(completer.future.then<void>((_) {}, onError: (_, __) {}));
-    final mmSocket = MatchmakingSocketClient(
+    final mmSocket = matchmakingQueueConnectionFactory(
       serverUrl: backendUrl,
       sessionToken: tok,
     );
@@ -416,9 +462,7 @@ GoRouter createRouter({
     } on MatchmakingAuthRejected {
       cleanup();
       if (!ctx.mounted) return;
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        const SnackBar(content: Text('Please sign in again.')),
-      );
+      await showSignedOutDialog(ctx);
     } on MatchmakingAccountInUse catch (e) {
       cleanup();
       if (!ctx.mounted) return;
@@ -442,6 +486,7 @@ GoRouter createRouter({
   VoidCallback? activePvpQueueCancel;
 
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: auth.isSignedIn ? '/home' : '/sign-in',
     refreshListenable: auth is Listenable ? auth as Listenable : null,
     redirect: (context, state) {

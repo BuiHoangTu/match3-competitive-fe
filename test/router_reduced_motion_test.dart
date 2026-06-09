@@ -10,12 +10,19 @@
 // by asserting that pump() (single frame) is sufficient to show the new
 // screen — no additional pumpAndSettle() required for the transition.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 
 import 'package:shell/models/user_profile.dart';
+import 'package:shell/net/matchmaking_socket_client.dart';
 import 'package:shell/router.dart';
+import 'package:shell/services/account_client.dart';
+import 'package:shell/services/matchmaking_client.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------------------------------------------------------------------------
 // Fake auth implementations
@@ -51,6 +58,9 @@ class _SignedOutAuth implements AuthStateInterface {
 }
 
 class _MutableSignedInAuth implements AuthStateInterface {
+  _MutableSignedInAuth({this.token});
+
+  final String? token;
   var signedIn = true;
   var signOutCalls = 0;
 
@@ -63,12 +73,54 @@ class _MutableSignedInAuth implements AuthStateInterface {
       : null;
 
   @override
-  String? get sessionToken => null;
+  String? get sessionToken => signedIn ? token : null;
 
   @override
   Future<void> signOut() async {
     signOutCalls++;
     signedIn = false;
+  }
+}
+
+class _FakeQueueConnection implements MatchmakingQueueConnection {
+  _FakeQueueConnection({this.onConnect});
+
+  final VoidCallback? onConnect;
+  final _matchReady = StreamController<MatchReadyEvent>.broadcast();
+  final _matchConfirmed = StreamController<MatchConfirmedEvent>.broadcast();
+  final _matchCancelled = StreamController<void>.broadcast();
+  final _matchError = StreamController<String>.broadcast();
+
+  @override
+  Stream<MatchReadyEvent> get matchReady => _matchReady.stream;
+
+  @override
+  Stream<MatchConfirmedEvent> get matchConfirmed => _matchConfirmed.stream;
+
+  @override
+  Stream<void> get matchCancelled => _matchCancelled.stream;
+
+  @override
+  Stream<String> get matchError => _matchError.stream;
+
+  @override
+  Future<void> get connected => Future.value();
+
+  @override
+  void cancel() {}
+
+  @override
+  void confirmCharacter(String characterId) {}
+
+  @override
+  void connect() => onConnect?.call();
+
+  @override
+  void dispose() {
+    _matchReady.close();
+    _matchConfirmed.close();
+    _matchCancelled.close();
+    _matchError.close();
   }
 }
 
@@ -168,6 +220,71 @@ void main() {
 
       await tester.tap(find.byKey(const Key('logout_button')));
       await tester.pumpAndSettle();
+
+      expect(auth.signOutCalls, 1);
+      expect(find.text('Sign in to play'), findsOneWidget);
+    });
+
+    testWidgets('expired PvP session shows sign-in dialog instead of snackbar',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final auth = _MutableSignedInAuth(token: 'expired-token');
+      var joinCalls = 0;
+      final matchmaking = MatchmakingClient(
+        baseUrl: 'http://backend.test',
+        getFn: (_, {headers}) async => http.Response('{"active":false}', 200),
+        postFn: (_, {headers, body}) async {
+          joinCalls++;
+          return http.Response('{"code":"AUTH_INVALID_TOKEN"}', 401);
+        },
+      );
+      var progressCalls = 0;
+      final account = AccountClient(
+        baseUrl: 'http://backend.test',
+        getFn: (_, {headers}) async {
+          progressCalls++;
+          return http.Response(
+            '{"xp":0,"level":1,"expToNext":100,"defaultCharacterId":"cat"}',
+            200,
+          );
+        },
+      );
+      var queueConnects = 0;
+      router = createRouter(
+        auth: auth,
+        accountClient: account,
+        matchmaking: matchmaking,
+        matchmakingQueueConnectionFactory: ({
+          required serverUrl,
+          required sessionToken,
+        }) =>
+            _FakeQueueConnection(onConnect: () => queueConnects++),
+      );
+      await tester.pumpWidget(_buildApp(router, disableAnimations: true));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('vs_human_button')));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        if (find
+            .byKey(const Key('session_expired_dialog'))
+            .evaluate()
+            .isNotEmpty) {
+          break;
+        }
+      }
+
+      expect(progressCalls, 1);
+      expect(queueConnects, 1);
+      expect(joinCalls, 1);
+      expect(find.byKey(const Key('session_expired_dialog')), findsOneWidget);
+      expect(find.text('Account logged out'), findsOneWidget);
+      expect(find.text('Please sign in again.'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tester.tap(find.byKey(const Key('session_expired_sign_in_button')));
+      await tester.pump();
+      await tester.pump();
 
       expect(auth.signOutCalls, 1);
       expect(find.text('Sign in to play'), findsOneWidget);
