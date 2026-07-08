@@ -15,6 +15,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
+import '../services/account_client.dart';
 import '../widgets/matchmaking_waiting_panel.dart';
 
 /// Home / lobby screen.
@@ -41,6 +42,7 @@ class HomeScreen extends StatefulWidget {
     this.onVsHumanQueueCancel,
     this.onAutoResumeCheck,
     this.onAutoResumeModeLaunch,
+    this.loadUserState,
   });
 
   /// Currently signed-in user, used to display avatar + name.
@@ -74,6 +76,9 @@ class HomeScreen extends StatefulWidget {
   /// character would be misleading and could not affect the active match.
   final Future<void> Function(String mode)? onAutoResumeModeLaunch;
 
+  /// Optional account state loader for level, XP, and wallet display.
+  final Future<AccountUserState> Function()? loadUserState;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -91,10 +96,12 @@ class _HomeScreenState extends State<HomeScreen> {
   int _pvpLaunchGeneration = 0;
   Timer? _pvpQueueTimer;
   Offset? _pvpQueueBubbleOffset;
+  Future<AccountUserState>? _userStateFuture;
 
   @override
   void initState() {
     super.initState();
+    _userStateFuture = widget.loadUserState?.call();
     final check = widget.onAutoResumeCheck;
     if (check != null) {
       // Run after the first frame so any UI from build() is at least scheduled
@@ -121,6 +128,14 @@ class _HomeScreenState extends State<HomeScreen> {
             break;
         }
       });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.loadUserState != widget.loadUserState) {
+      _userStateFuture = widget.loadUserState?.call();
     }
   }
 
@@ -330,7 +345,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // User profile header (not interactive)
-                    _ProfileHeader(profile: widget.profile),
+                    _ProfileHeader(
+                      profile: widget.profile,
+                      userStateFuture: _userStateFuture,
+                    ),
                     const SizedBox(height: 32),
 
                     Text(
@@ -440,9 +458,13 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.profile});
+  const _ProfileHeader({
+    required this.profile,
+    this.userStateFuture,
+  });
 
   final UserProfile profile;
+  final Future<AccountUserState>? userStateFuture;
 
   @override
   Widget build(BuildContext context) {
@@ -479,18 +501,90 @@ class _ProfileHeader extends StatelessWidget {
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
-              Text(
-                'Ready to play',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+              _UserStateLine(userStateFuture: userStateFuture),
             ],
           ),
         ),
       ],
     );
   }
+}
+
+class _UserStateLine extends StatelessWidget {
+  const _UserStateLine({required this.userStateFuture});
+
+  final Future<AccountUserState>? userStateFuture;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fallbackStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final future = userStateFuture;
+    if (future == null) {
+      return Text('Ready to play', style: fallbackStyle);
+    }
+
+    return FutureBuilder<AccountUserState>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return Text('Loading progress', style: fallbackStyle);
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Text('Ready to play', style: fallbackStyle);
+        }
+        final state = snapshot.data!;
+        final xpInLevel = _xpIntoCurrentLevel(state);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Lv ${state.level}',
+                  key: const Key('home_level_label'),
+                  style: fallbackStyle?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  '${state.coins} coins',
+                  key: const Key('home_coin_label'),
+                  style: fallbackStyle,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: 180,
+              child: LinearProgressIndicator(
+                key: const Key('home_xp_bar'),
+                minHeight: 5,
+                value: state.expToNext <= 0
+                    ? 0
+                    : (xpInLevel / state.expToNext).clamp(0.0, 1.0),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+int _xpIntoCurrentLevel(AccountUserState state) {
+  var remaining = state.xp;
+  var level = 1;
+  var threshold = 100;
+  while (level < state.level && remaining >= threshold) {
+    remaining -= threshold;
+    level += 1;
+    threshold = 100 * level;
+  }
+  return remaining.clamp(0, state.expToNext).toInt();
 }
 
 class _ModeCard extends StatelessWidget {

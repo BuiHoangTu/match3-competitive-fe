@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:shell/models/user_profile.dart';
 import 'package:shell/screens/home_screen.dart';
+import 'package:shell/services/account_client.dart';
 
 const _kProfile = UserProfile(userId: 'u1', displayName: 'Player');
 
@@ -50,6 +51,32 @@ void main() {
       expect(find.byKey(const Key('vs_human_button')), findsOneWidget);
     });
 
+    testWidgets('profile header renders level and coins', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: HomeScreen(
+          profile: _kProfile,
+          onAccountPressed: () {},
+          onPracticePressed: () async {},
+          onVsBotPressed: () async {},
+          onVsHumanPressed: () async {},
+          loadUserState: () async => const AccountUserState(
+            xp: 120,
+            level: 2,
+            expToNext: 200,
+            defaultCharacterId: 'cat',
+            coins: 15,
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('home_level_label')), findsOneWidget);
+      expect(find.text('Lv 2'), findsOneWidget);
+      expect(find.text('15 coins'), findsOneWidget);
+      expect(find.byKey(const Key('home_xp_bar')), findsOneWidget);
+    });
+
     testWidgets('Tab×1 → Enter activates account button (order 1)',
         (tester) async {
       var called = false;
@@ -64,7 +91,8 @@ void main() {
     testWidgets('Tab×2 → Enter activates Practice button (order 2)',
         (tester) async {
       var called = false;
-      await tester.pumpWidget(_buildSubject(onPractice: () async => called = true));
+      await tester
+          .pumpWidget(_buildSubject(onPractice: () async => called = true));
 
       await tabThenEnter(tester, 2);
 
@@ -75,7 +103,8 @@ void main() {
     testWidgets('Tab×3 → Enter activates vs Bot button (order 3)',
         (tester) async {
       var called = false;
-      await tester.pumpWidget(_buildSubject(onVsBot: () async => called = true));
+      await tester
+          .pumpWidget(_buildSubject(onVsBot: () async => called = true));
 
       await tabThenEnter(tester, 3);
 
@@ -86,7 +115,8 @@ void main() {
     testWidgets('Tab×4 → Enter activates vs Human button (order 4)',
         (tester) async {
       var called = false;
-      await tester.pumpWidget(_buildSubject(onVsHuman: () async => called = true));
+      await tester
+          .pumpWidget(_buildSubject(onVsHuman: () async => called = true));
 
       await tabThenEnter(tester, 4);
 

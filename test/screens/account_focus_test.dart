@@ -70,6 +70,31 @@ void main() {
       expect(rowSize.height, greaterThanOrEqualTo(84));
     });
 
+    testWidgets('progress panel renders level, coins, and XP', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: AccountScreen(
+          profile: _kProfile,
+          onBack: () {},
+          onLogout: () {},
+          loadUserState: () async => const AccountUserState(
+            xp: 120,
+            level: 2,
+            expToNext: 200,
+            defaultCharacterId: 'cat',
+            coins: 15,
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('account_progress_panel')), findsOneWidget);
+      expect(find.byKey(const Key('account_level_stat')), findsOneWidget);
+      expect(find.byKey(const Key('account_coin_stat')), findsOneWidget);
+      expect(find.text('15'), findsOneWidget);
+      expect(find.text('20 / 200 XP'), findsOneWidget);
+    });
+
     testWidgets('long match history scrolls inside fixed account screen',
         (tester) async {
       await tester.pumpWidget(MaterialApp(

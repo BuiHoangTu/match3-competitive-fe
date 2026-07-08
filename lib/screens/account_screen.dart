@@ -21,6 +21,7 @@ class AccountScreen extends StatefulWidget {
     required this.onBack,
     required this.onLogout,
     this.loadMatchHistory,
+    this.loadUserState,
   });
 
   /// Currently signed-in user.
@@ -29,6 +30,7 @@ class AccountScreen extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onLogout;
   final Future<List<AccountMatchHistoryEntry>> Function()? loadMatchHistory;
+  final Future<AccountUserState> Function()? loadUserState;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -36,12 +38,17 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   late final Future<List<AccountMatchHistoryEntry>> _historyFuture;
+  late final Future<AccountUserState?> _userStateFuture;
 
   @override
   void initState() {
     super.initState();
     _historyFuture = widget.loadMatchHistory?.call() ??
         Future.value(const <AccountMatchHistoryEntry>[]);
+    _userStateFuture = widget.loadUserState
+            ?.call()
+            .then<AccountUserState?>((value) => value) ??
+        Future.value(null);
   }
 
   @override
@@ -65,6 +72,8 @@ class _AccountScreenState extends State<AccountScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _ProfilePanel(profile: widget.profile),
+                const SizedBox(height: 16),
+                _ProgressPanel(userStateFuture: _userStateFuture),
                 const SizedBox(height: 24),
                 Expanded(
                   child: _HistorySection(
@@ -89,6 +98,129 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ProgressPanel extends StatelessWidget {
+  const _ProgressPanel({required this.userStateFuture});
+
+  final Future<AccountUserState?> userStateFuture;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<AccountUserState?>(
+      future: userStateFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox(
+            key: Key('account_progress_loading'),
+            height: 36,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        final state = snapshot.data;
+        if (snapshot.hasError || state == null) {
+          return Text(
+            'Progress unavailable',
+            key: const Key('account_progress_unavailable'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          );
+        }
+
+        final xpInLevel = _xpIntoCurrentLevel(state);
+        return Column(
+          key: const Key('account_progress_panel'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 16,
+              runSpacing: 4,
+              children: [
+                _ProgressStat(
+                  key: const Key('account_level_stat'),
+                  label: 'Level',
+                  value: '${state.level}',
+                ),
+                _ProgressStat(
+                  key: const Key('account_coin_stat'),
+                  label: 'Coins',
+                  value: '${state.coins}',
+                ),
+                _ProgressStat(
+                  key: const Key('account_character_stat'),
+                  label: 'Character',
+                  value: _characterLabel(state.defaultCharacterId),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              key: const Key('account_xp_bar'),
+              minHeight: 7,
+              value: state.expToNext <= 0
+                  ? 0
+                  : (xpInLevel / state.expToNext).clamp(0.0, 1.0),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$xpInLevel / ${state.expToNext} XP',
+              key: const Key('account_xp_label'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ProgressStat extends StatelessWidget {
+  const _ProgressStat({
+    super.key,
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 84),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
@@ -356,6 +488,18 @@ String _characterLabel(String characterId) {
       .where((part) => part.isNotEmpty)
       .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
       .join(' ');
+}
+
+int _xpIntoCurrentLevel(AccountUserState state) {
+  var remaining = state.xp;
+  var level = 1;
+  var threshold = 100;
+  while (level < state.level && remaining >= threshold) {
+    remaining -= threshold;
+    level += 1;
+    threshold = 100 * level;
+  }
+  return remaining.clamp(0, state.expToNext).toInt();
 }
 
 String _formatEndedAt(BuildContext context, DateTime endedAt) {

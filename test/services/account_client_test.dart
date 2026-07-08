@@ -198,8 +198,7 @@ void main() {
       expect(progress.defaultCharacterId, 'cat');
     });
 
-    test('POST /user/progress/default-character sends character id',
-        () async {
+    test('POST /user/progress/default-character sends character id', () async {
       Uri? capturedUri;
       Object? capturedBody;
       final client = AccountClient(
@@ -229,6 +228,37 @@ void main() {
       expect(capturedUri?.path, '/user/progress/default-character');
       expect(capturedBody, '{"characterId":"cat"}');
       expect(progress.defaultCharacterId, 'cat');
+    });
+
+    test('GET /user/state decodes coins with progress fields', () async {
+      Uri? capturedUri;
+      final client = AccountClient(
+        baseUrl: 'http://test',
+        getFn: (uri, {headers}) async {
+          capturedUri = uri;
+          return http.Response(
+            '''
+{
+  "xp": 250,
+  "level": 2,
+  "expToNext": 200,
+  "defaultCharacterId": "cat",
+  "coins": 35
+}
+''',
+            200,
+          );
+        },
+      );
+
+      final state = await client.userState(sessionToken: 'abcdef');
+
+      expect(capturedUri?.path, '/user/state');
+      expect(state.xp, 250);
+      expect(state.level, 2);
+      expect(state.expToNext, 200);
+      expect(state.defaultCharacterId, 'cat');
+      expect(state.coins, 35);
     });
   });
 }

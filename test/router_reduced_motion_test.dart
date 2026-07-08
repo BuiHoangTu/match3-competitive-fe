@@ -239,9 +239,17 @@ void main() {
         },
       );
       var progressCalls = 0;
+      var userStateCalls = 0;
       final account = AccountClient(
         baseUrl: 'http://backend.test',
-        getFn: (_, {headers}) async {
+        getFn: (uri, {headers}) async {
+          if (uri.path == '/user/state') {
+            userStateCalls++;
+            return http.Response(
+              '{"xp":0,"level":1,"expToNext":100,"defaultCharacterId":"cat","coins":0}',
+              200,
+            );
+          }
           progressCalls++;
           return http.Response(
             '{"xp":0,"level":1,"expToNext":100,"defaultCharacterId":"cat"}',
@@ -275,6 +283,7 @@ void main() {
       }
 
       expect(progressCalls, 1);
+      expect(userStateCalls, 1);
       expect(queueConnects, 1);
       expect(joinCalls, 1);
       expect(find.byKey(const Key('session_expired_dialog')), findsOneWidget);

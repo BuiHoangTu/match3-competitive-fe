@@ -630,6 +630,13 @@ GoRouter createRouter({
                 mode,
                 resumeRoomId: autoResumeRoomId,
               ),
+              loadUserState: () {
+                final tok = auth.sessionToken;
+                if (tok == null) {
+                  return Future.error(StateError('No session token'));
+                }
+                return account.userState(sessionToken: tok);
+              },
             ),
           );
         },
@@ -821,6 +828,13 @@ GoRouter createRouter({
                   return Future.value(const []);
                 }
                 return account.history(sessionToken: tok, limit: 20);
+              },
+              loadUserState: () {
+                final tok = auth.sessionToken;
+                if (tok == null) {
+                  return Future.error(StateError('No session token'));
+                }
+                return account.userState(sessionToken: tok);
               },
             ),
           );

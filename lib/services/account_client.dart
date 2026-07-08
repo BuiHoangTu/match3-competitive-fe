@@ -127,6 +127,31 @@ class AccountProgress {
       );
 }
 
+class AccountUserState {
+  const AccountUserState({
+    required this.xp,
+    required this.level,
+    required this.expToNext,
+    required this.defaultCharacterId,
+    required this.coins,
+  });
+
+  final int xp;
+  final int level;
+  final int expToNext;
+  final String defaultCharacterId;
+  final int coins;
+
+  factory AccountUserState.fromJson(Map<String, dynamic> json) =>
+      AccountUserState(
+        xp: _readInt(json, 'xp'),
+        level: _readInt(json, 'level'),
+        expToNext: _readInt(json, 'expToNext'),
+        defaultCharacterId: json['defaultCharacterId'] as String,
+        coins: _readInt(json, 'coins'),
+      );
+}
+
 class AccountClient {
   AccountClient({
     required this.baseUrl,
@@ -245,6 +270,31 @@ class AccountClient {
       );
     }
     return AccountProgress.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<AccountUserState> userState({required String sessionToken}) async {
+    final uri = Uri.parse('$baseUrl/user/state');
+    late http.Response response;
+    try {
+      response = await _get(
+        uri,
+        headers: {'Authorization': 'Bearer $sessionToken'},
+      );
+    } on Exception catch (e) {
+      throw AccountDeleteTransportError('Network error: $e');
+    }
+
+    if (response.statusCode == 401) {
+      throw const AccountDeleteAuthRejected('sessionToken rejected by server');
+    }
+    if (response.statusCode != 200) {
+      throw AccountDeleteTransportError(
+        'Unexpected status ${response.statusCode}: ${response.body}',
+      );
+    }
+    return AccountUserState.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
   }

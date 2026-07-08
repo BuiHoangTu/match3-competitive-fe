@@ -351,6 +351,8 @@ class XpAwardedDto {
     required this.newXp,
     required this.newLevel,
     required this.expToNext,
+    this.coinsDelta = 0,
+    this.coins = 0,
   });
 
   final String playerId;
@@ -358,6 +360,8 @@ class XpAwardedDto {
   final int newXp;
   final int newLevel;
   final int expToNext;
+  final int coinsDelta;
+  final int coins;
 
   factory XpAwardedDto.fromJson(Map<String, dynamic> json) => XpAwardedDto(
         playerId: json['playerId'] as String,
@@ -365,6 +369,8 @@ class XpAwardedDto {
         newXp: _readInt(json, 'newXp'),
         newLevel: _readInt(json, 'newLevel'),
         expToNext: _readInt(json, 'expToNext'),
+        coinsDelta: _readOptionalInt(json, 'coinsDelta') ?? 0,
+        coins: _readOptionalInt(json, 'coins') ?? 0,
       );
 }
 
@@ -391,6 +397,11 @@ int _readInt(Map<String, dynamic> json, String key) {
   if (!json.containsKey(key) || json[key] == null) {
     throw FormatException('Missing required integer field "$key"');
   }
+  return _readIntValue(json[key]);
+}
+
+int? _readOptionalInt(Map<String, dynamic> json, String key) {
+  if (!json.containsKey(key) || json[key] == null) return null;
   return _readIntValue(json[key]);
 }
 

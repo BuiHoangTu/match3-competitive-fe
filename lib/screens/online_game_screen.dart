@@ -286,9 +286,13 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
       ..add(connection.xpAwarded.listen((dto) {
         if (dto.playerId != _myPlayerId) return;
         setState(() {
-          _notice = dto.xpDelta > 0
-              ? '+${dto.xpDelta} XP earned'
-              : 'No XP earned';
+          if (dto.xpDelta <= 0 && dto.coinsDelta <= 0) {
+            _notice = 'No XP earned';
+            return;
+          }
+          final coinsText =
+              dto.coinsDelta > 0 ? ' +${dto.coinsDelta} coins' : '';
+          _notice = '+${dto.xpDelta} XP earned$coinsText';
         });
       }));
   }
