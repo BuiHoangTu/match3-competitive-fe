@@ -199,8 +199,8 @@ Page<void> _buildPage(BuildContext context, GoRouterState state, Widget child) {
 ///
 /// Accepts an [AuthStateInterface] for the redirect guard. If [localAuth] is
 /// supplied, the sign-in / register screens call its methods to authenticate;
-/// otherwise the screens are inert (useful in tests). Apple + Google buttons
-/// are wired to a "Under development" snackbar until T-v0.6-C03/C04 land.
+/// otherwise the screens are inert (useful in tests). Apple is wired to a
+/// "Under development" snackbar; Google uses the backend id_token exchange.
 GoRouter createRouter({
   required AuthStateInterface auth,
   AccountClient? accountClient,
@@ -275,6 +275,27 @@ GoRouter createRouter({
       if (!ctx.mounted) return;
       ScaffoldMessenger.of(ctx).showSnackBar(
         SnackBar(content: Text('Sign-in failed: ${e.message}')),
+      );
+    }
+  }
+
+  Future<void> handleGoogleSignIn(BuildContext ctx) async {
+    if (localAuth == null) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(content: Text('Google sign-in not available')),
+      );
+      return;
+    }
+    try {
+      await localAuth.signInWithGoogle();
+      if (!ctx.mounted) return;
+      ctx.goNamed(Routes.home);
+    } on LocalAuthCancelled {
+      // User cancelled the provider screen — nothing to show.
+    } on LocalAuthError catch (e) {
+      if (!ctx.mounted) return;
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(content: Text(e.message)),
       );
     }
   }
@@ -521,8 +542,7 @@ GoRouter createRouter({
                 unawaited(handleLocalSignIn(context, u, p)),
             onRegisterPressed: () => context.goNamed(Routes.register),
             onAppleSignInPressed: () => showUnderDevelopment(context, 'Apple'),
-            onGoogleSignInPressed: () =>
-                showUnderDevelopment(context, 'Google'),
+            onGoogleSignInPressed: () => unawaited(handleGoogleSignIn(context)),
             onPrivacyPressed: () => context.goNamed(Routes.privacy),
             onTermsPressed: () => context.goNamed(Routes.terms),
           ),

@@ -1,4 +1,4 @@
-/// T-Local-05 · LocalAuthService — username/password auth.
+/// T-Local-05 · LocalAuthService — username/password auth + Google OAuth.
 ///
 /// Implements [AuthStateInterface] (defined in router.dart) so the router can
 /// consume it without depending on a specific auth provider.
@@ -6,6 +6,11 @@
 /// Talks to the backend endpoints:
 ///   POST /auth/register {username, email?, password} → 201 {sessionToken, userId, expiresAt}
 ///   POST /auth/login {username, password}            → 200 {sessionToken, userId, expiresAt}
+///   POST /auth/google {idToken}                      → 201 {sessionToken, userId, displayName, expiresAt}
+///
+/// Google flows through the backend exchange: the google_sign_in SDK returns
+/// an id_token, the backend verifies it with Google and issues the same
+/// backend-signed session token shape as local accounts.
 ///
 /// `sessionToken` is an HS256 JWT issued by the backend with a 4-hour TTL
 /// (see apps/backend/src/LocalSessionSigner.ts). The token is persisted in
@@ -25,6 +30,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user_profile.dart';
+import 'sso/google_sign_in_service.dart';
 
 /// Sealed error hierarchy for LocalAuthService calls.
 sealed class LocalAuthError implements Exception {
@@ -37,6 +43,22 @@ sealed class LocalAuthError implements Exception {
 class LocalAuthBadRequest extends LocalAuthError {
   const LocalAuthBadRequest(super.message, {required this.code});
   final String code; // BAD_USERNAME, BAD_PASSWORD, BAD_BODY
+}
+
+/// The user cancelled the Google sign-in screen. Not an error to surface.
+class LocalAuthCancelled extends LocalAuthError {
+  const LocalAuthCancelled([super.message = 'Sign-in cancelled']);
+}
+
+/// The user authenticated with Google, but the server rejected the id_token.
+class LocalAuthGoogleFailed extends LocalAuthError {
+  const LocalAuthGoogleFailed(super.message);
+}
+
+/// The server is not configured for Google OAuth (GOOGLE_AUTH_DISABLED).
+class LocalAuthGoogleDisabled extends LocalAuthError {
+  const LocalAuthGoogleDisabled([super.message =
+      'Google sign-in is not available on this server']);
 }
 
 class LocalAuthUsernameTaken extends LocalAuthError {
@@ -62,18 +84,28 @@ typedef HttpPoster = Future<http.Response> Function(
   Object? body,
 });
 
-/// Result of a successful sign-in or registration.
+/// Obtains Google OAuth credentials via the Google Sign-In SDK.
+///
+/// Returns `null` if the user cancelled the sign-in UI.
+typedef GoogleCredentialProvider = Future<GoogleOAuthTokens?> Function();
+
+/// Result of a successful sign-in, registration, or Google exchange.
 class _AuthResult {
   _AuthResult({
     required this.sessionToken,
     required this.userId,
     required this.username,
     required this.expiresAt,
+    this.displayName,
   });
   final String sessionToken;
   final String userId;
   final String username;
   final int expiresAt;
+
+  /// Display name from the backend (Google id_tokens carry the Google
+  /// profile name; /auth/login does not send one).
+  final String? displayName;
 }
 
 /// Storage keys used by [LocalAuthService] to persist a session across page
@@ -204,6 +236,32 @@ class LocalAuthService {
     return _profile!;
   }
 
+  /// Signs in with Google OAuth via the backend exchange.
+  ///
+  /// The caller taps the "Sign in with Google" button, which runs
+  /// [credentialProvider] (defaults to [getGoogleCredential]) to obtain the
+  /// provider's [GoogleOAuthTokens]. The [idToken] is then POSTed to
+  /// `/auth/google`, where the backend verifies it with Google and returns
+  /// the normal app session token shape — the same shape [register] /
+  /// [login] return.
+  ///
+  /// Throws [LocalAuthCancelled] when the user cancels the provider screen.
+  Future<UserProfile> signInWithGoogle({
+    GoogleCredentialProvider? credentialProvider,
+  }) async {
+    final cred = await (credentialProvider ?? getGoogleCredential)();
+    if (cred == null) {
+      throw const LocalAuthCancelled();
+    }
+    final result = await _hitAuth(
+      path: '/auth/google',
+      body: {'idToken': cred.idToken},
+      successCodes: const {201},
+    );
+    await _setAuthState(result);
+    return _profile!;
+  }
+
   Future<void> signOut() async {
     _sessionToken = null;
     _profile = null;
@@ -215,7 +273,8 @@ class LocalAuthService {
   Future<void> _setAuthState(_AuthResult r) async {
     _sessionToken = r.sessionToken;
     _expiresAtMs = r.expiresAt;
-    _profile = UserProfile(userId: r.userId, displayName: r.username);
+    // Google exchange returns `displayName`; local accounts use `username`.
+    _profile = UserProfile(userId: r.userId, displayName: r.displayName ?? r.username);
     await _persist();
     _stateController.add(_profile);
   }
@@ -249,8 +308,9 @@ class LocalAuthService {
       return _AuthResult(
         sessionToken: parsed['sessionToken'] as String,
         userId: parsed['userId'] as String,
-        username: parsed['username'] as String,
+        username: (parsed['displayName'] as String?) ?? (parsed['username'] as String?) ?? '',
         expiresAt: (parsed['expiresAt'] as num).toInt(),
+        displayName: parsed['displayName'] as String?,
       );
     }
 
@@ -260,10 +320,18 @@ class LocalAuthService {
       case 400:
         throw LocalAuthBadRequest(message, code: code);
       case 401:
+        // /auth/google: the backend rejected the id_token.
+        if (code == 'GOOGLE_AUTH_FAILED') {
+          throw LocalAuthGoogleFailed(message);
+        }
         throw LocalAuthInvalidCredentials(message);
       case 409:
         throw LocalAuthUsernameTaken(message);
       case 503:
+        // /auth/google: server not configured for Google OAuth.
+        if (code == 'GOOGLE_AUTH_DISABLED') {
+          throw LocalAuthGoogleDisabled(message);
+        }
         throw LocalAuthDisabled(message);
       default:
         throw LocalAuthTransport('Unexpected status ${response.statusCode}: $message');

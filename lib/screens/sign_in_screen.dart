@@ -6,8 +6,8 @@
 //   - Logo + title
 //   - Username + password fields + "Sign in" button + "Create account" link
 //   - "or" divider
-//   - Apple Sign-In button (shows "under development" until C-track ships)
-//   - Google Sign-In button (same)
+//   - Apple Sign-In button (shows "under development")
+//   - Google Sign-In button (wired to the backend id_token exchange)
 //   - Privacy / Terms links
 //
 // Tab order: username → password → sign in → create → apple → google → privacy → terms.
@@ -32,8 +32,8 @@ class SignInScreen extends StatefulWidget {
   /// Called when the user taps "Create account" — should navigate to /register.
   final VoidCallback onRegisterPressed;
 
-  /// SSO buttons. v1.0 ships these wired to a "Under development" toast;
-  /// once T-v0.6-C03/C04 land they become real provider calls.
+  /// SSO buttons. Apple is wired to a "Under development" toast; Google runs
+  /// the real backend id_token exchange (LocalAuthService.signInWithGoogle).
   final VoidCallback onAppleSignInPressed;
   final VoidCallback onGoogleSignInPressed;
 

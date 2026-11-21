@@ -1,11 +1,14 @@
 /// T-Local-05 · LocalAuthService unit tests
 library;
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:shell/services/local_auth_service.dart';
+import 'package:shell/services/sso/google_sign_in_service.dart';
 
 LocalAuthService _make({required HttpPoster postFn}) {
   // Tests don't need persistence; provide an empty in-memory prefs.
@@ -113,6 +116,88 @@ void main() {
       await expectLater(
         svc.login(username: 'bob', password: 'wrong'),
         throwsA(isA<LocalAuthInvalidCredentials>()),
+      );
+    });
+  });
+
+  group('LocalAuthService.signInWithGoogle', () {
+    GoogleOAuthTokens cred(String idToken) =>
+        GoogleOAuthTokens(idToken: idToken, accessToken: 'at');
+
+    test('201 POSTs idToken to /auth/google and signs in', () async {
+      String? postedPath;
+      Object? postedBody;
+      final svc = _make(
+        postFn: (Uri url, {Map<String, String>? headers, Object? body}) async {
+          postedPath = url.path;
+          postedBody = body;
+          return http.Response(
+            '{"sessionToken":"g.jwt","userId":"google:123",'
+            '"displayName":"Jane D.","expiresAt":'
+            '${DateTime.now().millisecondsSinceEpoch + 60000}}',
+            201,
+          );
+        },
+      );
+      final profile = await svc.signInWithGoogle(
+        credentialProvider: () async => cred('google-id-token-1'),
+      );
+      expect(postedPath, '/auth/google');
+      final decoded = jsonDecode(postedBody as String) as Map<String, dynamic>;
+      expect(decoded['idToken'], 'google-id-token-1');
+      expect(svc.isSignedIn, isTrue);
+      expect(profile.userId, 'google:123');
+      expect(profile.displayName, 'Jane D.');
+      expect(svc.currentUser?.displayName, 'Jane D.');
+    });
+
+    test('cancellation throws LocalAuthCancelled, not signed in', () async {
+      final svc = _make(
+        postFn: (_, {headers, body}) async =>
+            http.Response('', 500), // must never be called
+      );
+      await expectLater(
+        svc.signInWithGoogle(credentialProvider: () async => null),
+        throwsA(isA<LocalAuthCancelled>()),
+      );
+      expect(svc.isSignedIn, isFalse);
+    });
+
+    test('401 GOOGLE_AUTH_FAILED maps to LocalAuthGoogleFailed', () async {
+      final svc = _make(
+        postFn: (_, {headers, body}) async => http.Response(
+          '{"code":"GOOGLE_AUTH_FAILED","message":"Google id_token is not valid"}',
+          401,
+        ),
+      );
+      await expectLater(
+        svc.signInWithGoogle(credentialProvider: () async => cred('bad')),
+        throwsA(isA<LocalAuthGoogleFailed>()),
+      );
+      expect(svc.isSignedIn, isFalse);
+    });
+
+    test('503 GOOGLE_AUTH_DISABLED maps to LocalAuthGoogleDisabled', () async {
+      final svc = _make(
+        postFn: (_, {headers, body}) async => http.Response(
+          '{"code":"GOOGLE_AUTH_DISABLED","message":"not configured"}',
+          503,
+        ),
+      );
+      await expectLater(
+        svc.signInWithGoogle(credentialProvider: () async => cred('x')),
+        throwsA(isA<LocalAuthGoogleDisabled>()),
+      );
+    });
+
+    test('network error maps to LocalAuthTransport', () async {
+      final svc = _make(
+        postFn: (_, {headers, body}) async =>
+            throw Exception('connection refused'),
+      );
+      await expectLater(
+        svc.signInWithGoogle(credentialProvider: () async => cred('x')),
+        throwsA(isA<LocalAuthTransport>()),
       );
     });
   });
