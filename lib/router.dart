@@ -279,7 +279,10 @@ GoRouter createRouter({
     }
   }
 
-  Future<void> handleGoogleSignIn(BuildContext ctx) async {
+  Future<void> handleGoogleSignIn(
+    BuildContext ctx, {
+    GoogleCredentialProvider? credentialProvider,
+  }) async {
     if (localAuth == null) {
       ScaffoldMessenger.of(ctx).showSnackBar(
         const SnackBar(content: Text('Google sign-in not available')),
@@ -287,7 +290,7 @@ GoRouter createRouter({
       return;
     }
     try {
-      await localAuth.signInWithGoogle();
+      await localAuth.signInWithGoogle(credentialProvider: credentialProvider);
       if (!ctx.mounted) return;
       ctx.goNamed(Routes.home);
     } on LocalAuthCancelled {
@@ -296,6 +299,11 @@ GoRouter createRouter({
       if (!ctx.mounted) return;
       ScaffoldMessenger.of(ctx).showSnackBar(
         SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!ctx.mounted) return;
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(content: Text('Google sign-in failed: $e')),
       );
     }
   }
@@ -543,6 +551,10 @@ GoRouter createRouter({
             onRegisterPressed: () => context.goNamed(Routes.register),
             onAppleSignInPressed: () => showUnderDevelopment(context, 'Apple'),
             onGoogleSignInPressed: () => unawaited(handleGoogleSignIn(context)),
+            onGoogleWebTokens: (tokens) => handleGoogleSignIn(
+              context,
+              credentialProvider: () async => tokens,
+            ),
             onPrivacyPressed: () => context.goNamed(Routes.privacy),
             onTermsPressed: () => context.goNamed(Routes.terms),
           ),

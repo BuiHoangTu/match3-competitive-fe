@@ -12,7 +12,13 @@
 //
 // Tab order: username → password → sign in → create → apple → google → privacy → terms.
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../services/sso/google_sign_in_service.dart';
+import '../services/sso/google_web_button.dart';
 
 /// Sign-in screen. Accepts callbacks for local + SSO auth and legal nav.
 class SignInScreen extends StatefulWidget {
@@ -22,6 +28,7 @@ class SignInScreen extends StatefulWidget {
     required this.onRegisterPressed,
     required this.onAppleSignInPressed,
     required this.onGoogleSignInPressed,
+    this.onGoogleWebTokens,
     required this.onPrivacyPressed,
     required this.onTermsPressed,
   });
@@ -37,6 +44,9 @@ class SignInScreen extends StatefulWidget {
   final VoidCallback onAppleSignInPressed;
   final VoidCallback onGoogleSignInPressed;
 
+  /// Web-only GIS callback invoked when `renderButton()` emits a sign-in event.
+  final Future<void> Function(GoogleOAuthTokens tokens)? onGoogleWebTokens;
+
   final VoidCallback onPrivacyPressed;
   final VoidCallback onTermsPressed;
 
@@ -49,9 +59,46 @@ class _SignInScreenState extends State<SignInScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  StreamSubscription<GoogleOAuthTokens>? _googleWebSub;
+
+  bool get _useGoogleWebButton =>
+      kIsWeb && !kAuthStubMode && widget.onGoogleWebTokens != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_useGoogleWebButton) {
+      unawaited(_initGoogleWebSignIn());
+    }
+  }
+
+  Future<void> _initGoogleWebSignIn() async {
+    try {
+      await ensureGoogleSignInInitialized();
+      if (!mounted) return;
+      _googleWebSub = googleWebSignInTokens.listen(
+        (tokens) {
+          if (!mounted) return;
+          unawaited(widget.onGoogleWebTokens!(tokens));
+        },
+        onError: (Object error) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Google sign-in failed: $error')),
+          );
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google sign-in init failed: $e')),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    unawaited(_googleWebSub?.cancel());
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -207,14 +254,17 @@ class _SignInScreenState extends State<SignInScreen> {
                       child: Semantics(
                         label: 'Sign in with Google',
                         button: true,
-                        child: _ProviderButton(
-                          key: const Key('google_sign_in_button'),
-                          label: 'Sign in with Google',
-                          icon: Icons.g_mobiledata_rounded,
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.black87,
-                          onPressed: widget.onGoogleSignInPressed,
-                        ),
+                        child: (_useGoogleWebButton
+                                ? buildGoogleWebSignInButton()
+                                : null) ??
+                            _ProviderButton(
+                              key: const Key('google_sign_in_button'),
+                              label: 'Sign in with Google',
+                              icon: Icons.g_mobiledata_rounded,
+                              backgroundColor: Colors.white,
+                              foregroundColor: Colors.black87,
+                              onPressed: widget.onGoogleSignInPressed,
+                            ),
                       ),
                     ),
 

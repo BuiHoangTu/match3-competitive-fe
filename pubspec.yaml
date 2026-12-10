@@ -25,6 +25,7 @@ dependencies:
 
   # Optional Google OAuth provider. App sessions still come from backend local auth.
   google_sign_in: ^7.0.0
+  google_sign_in_web: ^1.1.3
 
   # Hashing for non-sensitive token log correlation.
   crypto: ^3.0.5

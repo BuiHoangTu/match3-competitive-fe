@@ -10,6 +10,9 @@ import 'auth_errors.dart';
 // real GoogleSignIn plugin.
 
 const bool kAuthStubMode = String.fromEnvironment('AUTH_MODE') == 'stub';
+const String _googleWebClientId = String.fromEnvironment(
+  'GOOGLE_SIGN_IN_WEB_CLIENT_ID',
+);
 
 /// Google OAuth tokens returned by the platform Google sign-in SDK.
 ///
@@ -33,11 +36,39 @@ class GoogleOAuthTokens {
 final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 bool _isInitialized = false;
 
+Future<void> _initializeClient(GoogleSignIn client) {
+  return client.initialize(
+    clientId: _googleWebClientId.isEmpty ? null : _googleWebClientId,
+  );
+}
+
 Future<void> _ensureInitialized() async {
   if (!_isInitialized) {
-    await _googleSignIn.initialize();
+    await _initializeClient(_googleSignIn);
     _isInitialized = true;
   }
+}
+
+/// Initializes the singleton [GoogleSignIn] client once (safe to call on Web
+/// before rendering the GIS sign-in button).
+Future<void> ensureGoogleSignInInitialized() => _ensureInitialized();
+
+/// Stream of [GoogleOAuthTokens] emitted by [GoogleSignIn.authenticationEvents]
+/// when the user completes sign-in (used on Web via `renderButton`).
+Stream<GoogleOAuthTokens> get googleWebSignInTokens {
+  return _googleSignIn.authenticationEvents
+      .where((event) => event is GoogleSignInAuthenticationEventSignIn)
+      .map((event) {
+    final signInEvent = event as GoogleSignInAuthenticationEventSignIn;
+    final idToken = signInEvent.user.authentication.idToken;
+    if (idToken == null) {
+      throw AuthProviderError(
+        'Google Sign-In succeeded but returned no idToken.',
+        providerCode: 'missing_id_token',
+      );
+    }
+    return GoogleOAuthTokens(idToken: idToken, accessToken: null);
+  });
 }
 
 /// Obtains Google OAuth tokens via Google Sign-In.
@@ -55,7 +86,7 @@ Future<GoogleOAuthTokens?> getGoogleCredential({
   }
   final client = googleSignIn ?? _googleSignIn;
   if (client != _googleSignIn) {
-    await client.initialize();
+    await _initializeClient(client);
   } else {
     await _ensureInitialized();
   }

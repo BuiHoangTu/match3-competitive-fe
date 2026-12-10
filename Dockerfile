@@ -9,10 +9,12 @@ RUN flutter pub get
 
 # source code build
 ARG BACKEND_URL=http://localhost:3001
+ARG GOOGLE_SIGN_IN_WEB_CLIENT_ID=
 COPY fe/ ./
 RUN flutter build web --base-href / \
     --pwa-strategy=none \
-    --dart-define=BACKEND_URL=${BACKEND_URL}
+    --dart-define=BACKEND_URL=${BACKEND_URL} \
+    --dart-define=GOOGLE_SIGN_IN_WEB_CLIENT_ID=${GOOGLE_SIGN_IN_WEB_CLIENT_ID}
 
 FROM nginx:alpine
 COPY --from=shell-builder /app/fe/build/web      /usr/share/nginx/html

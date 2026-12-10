@@ -30,6 +30,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user_profile.dart';
+import 'sso/auth_errors.dart';
 import 'sso/google_sign_in_service.dart';
 
 /// Sealed error hierarchy for LocalAuthService calls.
@@ -249,7 +250,14 @@ class LocalAuthService {
   Future<UserProfile> signInWithGoogle({
     GoogleCredentialProvider? credentialProvider,
   }) async {
-    final cred = await (credentialProvider ?? getGoogleCredential)();
+    final GoogleOAuthTokens? cred;
+    try {
+      cred = await (credentialProvider ?? getGoogleCredential)();
+    } on AuthNetworkError catch (e) {
+      throw LocalAuthTransport(e.message);
+    } on AuthError catch (e) {
+      throw LocalAuthGoogleFailed(e.message);
+    }
     if (cred == null) {
       throw const LocalAuthCancelled();
     }
