@@ -18,8 +18,7 @@ RUN flutter build web --base-href / \
 
 FROM nginx:alpine
 COPY --from=shell-builder /app/fe/build/web      /usr/share/nginx/html
-# nginx global config
-COPY nginx.conf /etc/nginx/nginx.conf
+RUN sed -i 's/worker_processes  auto;/worker_processes 1;/' /etc/nginx/nginx.conf
 # extra config for flutter web app (index.html fallback for SPA routing)
 COPY nginx.default.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
