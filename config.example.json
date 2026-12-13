@@ -1,4 +1,4 @@
 {
-    "comment": "Frontend backend server URL (used by Flutter build) # For Docker: http://backend:3001 (internal) or http://localhost:3001 (if backend on host)",
+    "GOOGLE_SIGN_IN_WEB_CLIENT_ID": "xxx.apps.googleusercontent.com",
     "BACKEND_URL": "http://localhost:3001"
 }
