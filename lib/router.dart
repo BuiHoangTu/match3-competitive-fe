@@ -954,7 +954,7 @@ class _SingleUrlRouteInformationProvider extends RouteInformationProvider {
         uri: Uri.parse('/'),
         state: routeInformation.state,
       ),
-      type: RouteInformationReportingType.neglect,
+      type: RouteInformationReportingType.none,
     );
   }
 }
