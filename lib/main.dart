@@ -90,7 +90,7 @@ class Match3App extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         useMaterial3: true,
       ),
-      routerConfig: router,
+      routerConfig: SingleUrlRouterConfig(router),
     );
   }
 }

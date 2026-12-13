@@ -519,6 +519,10 @@ GoRouter createRouter({
     initialLocation: auth.isSignedIn ? '/home' : '/sign-in',
     refreshListenable: auth is Listenable ? auth as Listenable : null,
     redirect: (context, state) {
+      if (state.matchedLocation == '/') {
+        return auth.isSignedIn ? '/home' : '/sign-in';
+      }
+
       // Public paths that do not require sign-in.
       final isPublic = state.matchedLocation == '/sign-in' ||
           state.matchedLocation == '/register' ||
@@ -894,4 +898,63 @@ GoRouter createRouter({
       ),
     ],
   );
+}
+
+/// Wraps a [GoRouter] so in-app game navigation stays under `/` in the browser
+/// URL bar, while `/legal/*` routes continue to expose their own URLs.
+class SingleUrlRouterConfig implements RouterConfig<RouteMatchList> {
+  SingleUrlRouterConfig(this._inner)
+      : _routeInformationProvider = _SingleUrlRouteInformationProvider(
+          _inner.routeInformationProvider,
+        );
+
+  final GoRouter _inner;
+  final RouteInformationProvider _routeInformationProvider;
+
+  @override
+  RouteInformationProvider get routeInformationProvider =>
+      _routeInformationProvider;
+
+  @override
+  RouteInformationParser<RouteMatchList> get routeInformationParser =>
+      _inner.routeInformationParser;
+
+  @override
+  RouterDelegate<RouteMatchList> get routerDelegate => _inner.routerDelegate;
+
+  @override
+  BackButtonDispatcher? get backButtonDispatcher => _inner.backButtonDispatcher;
+}
+
+class _SingleUrlRouteInformationProvider extends RouteInformationProvider {
+  _SingleUrlRouteInformationProvider(this._inner);
+
+  final RouteInformationProvider _inner;
+
+  @override
+  RouteInformation get value => _inner.value;
+
+  @override
+  void addListener(VoidCallback listener) => _inner.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) => _inner.removeListener(listener);
+
+  @override
+  void routerReportsNewRouteInformation(
+    RouteInformation routeInformation, {
+    RouteInformationReportingType type = RouteInformationReportingType.none,
+  }) {
+    if (routeInformation.uri.path.startsWith('/legal/')) {
+      _inner.routerReportsNewRouteInformation(routeInformation, type: type);
+      return;
+    }
+    _inner.routerReportsNewRouteInformation(
+      RouteInformation(
+        uri: Uri.parse('/'),
+        state: routeInformation.state,
+      ),
+      type: RouteInformationReportingType.neglect,
+    );
+  }
 }
