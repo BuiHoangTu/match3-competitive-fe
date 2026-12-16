@@ -26,6 +26,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../theme/wild_theme.dart';
+
 // ---------------------------------------------------------------------------
 // Hardcoded roster (v0.8 — cat only)
 // ---------------------------------------------------------------------------
@@ -322,9 +324,9 @@ class _CharacterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final selectedColor = theme.colorScheme.primaryContainer;
+    final selectedColor = AppColors.surface;
     final selectedBorder = BorderSide(
-      color: theme.colorScheme.primary,
+      color: AppColors.accent,
       width: 2,
     );
 
@@ -353,7 +355,7 @@ class _CharacterCard extends StatelessWidget {
                       data.icon,
                       size: 40,
                       color: selected
-                          ? theme.colorScheme.primary
+                          ? AppColors.accent
                           : theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 12),

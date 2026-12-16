@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
 import '../services/account_client.dart';
+import '../theme/wild_theme.dart';
 
 /// Account settings screen.
 ///
@@ -473,7 +474,7 @@ String _resultLabel(bool? won) {
 
 Color _resultColor(ThemeData theme, bool? won) {
   if (won == null) return theme.colorScheme.onSurfaceVariant;
-  return won ? Colors.green.shade700 : theme.colorScheme.error;
+  return won ? AppColors.secondary : theme.colorScheme.error;
 }
 
 IconData _resultIcon(bool? won) {

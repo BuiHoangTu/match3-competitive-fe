@@ -16,6 +16,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
 import '../services/account_client.dart';
+import '../theme/wild_theme.dart';
 import '../widgets/matchmaking_waiting_panel.dart';
 
 /// Home / lobby screen.
@@ -618,7 +619,7 @@ class _ModeCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
             child: Row(
               children: [
-                Icon(icon, size: 32, color: theme.colorScheme.primary),
+                Icon(icon, size: 32, color: AppColors.accent),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -634,7 +635,7 @@ class _ModeCard extends StatelessWidget {
                       Text(
                         subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: AppColors.mutedForeground,
                         ),
                       ),
                     ],
@@ -642,7 +643,7 @@ class _ModeCard extends StatelessWidget {
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: AppColors.mutedForeground,
                 ),
               ],
             ),

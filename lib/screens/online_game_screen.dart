@@ -18,6 +18,7 @@ import '../models/match_result.dart';
 import '../models/matchmaking_result.dart';
 import '../net/board_delta_socket_client.dart';
 import '../net/protocol.dart';
+import '../theme/wild_theme.dart';
 import '../services/matchmaking_client.dart';
 
 class OnlineGameScreen extends StatefulWidget {
@@ -1205,21 +1206,21 @@ class _PlayerStatePanel extends StatelessWidget {
                               label: 'HP',
                               value: state.health,
                               max: state.maxHealth,
-                              color: Colors.redAccent,
+                              color: AppColors.statHealth,
                             ),
                             _StatBar(
                               key: Key('${keyPrefix}_stamina_bar'),
                               label: 'Stamina',
                               value: state.stamina,
                               max: state.maxStamina,
-                              color: Colors.orangeAccent,
+                              color: AppColors.statStamina,
                             ),
                             _StatBar(
                               key: Key('${keyPrefix}_mana_bar'),
                               label: 'Mana',
                               value: state.mana,
                               max: state.maxMana,
-                              color: Colors.lightBlueAccent,
+                              color: AppColors.statMana,
                             ),
                           ],
                         ),

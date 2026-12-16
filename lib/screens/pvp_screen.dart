@@ -7,6 +7,7 @@ import '../net/matchmaking_socket_client.dart';
 import '../services/character_preference.dart';
 import '../services/account_client.dart';
 import '../services/matchmaking_client.dart';
+import '../theme/wild_theme.dart';
 import '../widgets/matchmaking_waiting_panel.dart';
 import 'character_select_screen.dart';
 import 'online_game_screen.dart';
@@ -312,7 +313,8 @@ class _PvpScreenState extends State<PvpScreen> {
                 child: Center(
                   child: Text(
                     'Waiting for opponent...',
-                    style: TextStyle(fontSize: 16, color: Colors.grey),
+                    style: TextStyle(
+                        fontSize: 16, color: AppColors.mutedForeground),
                   ),
                 ),
               ),

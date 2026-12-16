@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'router.dart';
 import 'screens/splash_screen.dart';
 import 'services/local_auth_service.dart';
+import 'theme/wild_theme.dart';
 
 const _backendUrl = String.fromEnvironment(
   'BACKEND_URL',
@@ -62,13 +63,7 @@ class _Match3BootstrapAppState extends State<Match3BootstrapApp> {
     }
     return MaterialApp(
       title: 'Wild Match',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFE85D2A),
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.darkTheme,
       home: SplashScreen(
         minimumDuration: widget.minimumSplashDuration,
         initializationFuture: _restoreFuture,
@@ -86,10 +81,7 @@ class Match3App extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Wild Match',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.darkTheme,
       routerConfig: SingleUrlRouterConfig(router),
     );
   }

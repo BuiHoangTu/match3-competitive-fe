@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../game_core/board.dart';
+import '../theme/wild_theme.dart';
 
 enum SwapInputMode { tapTap, drag }
 
@@ -36,9 +37,9 @@ typedef TileDragPreviewCallback = void Function(
   double progress,
 );
 
-const _oldGameBackground = Color(0xFF1A1A2E);
-const _cellBorderColor = Color(0x2EFFFFFF);
-const _turnBorderColor = Color(0xFFE53935);
+const _oldGameBackground = AppColors.supportBackground;
+const _cellBorderColor = AppColors.border;
+const _turnBorderColor = AppColors.primary;
 const _selectionOverlayAlpha = 0.35;
 const _swapDuration = Duration(milliseconds: 180);
 const _minSwapDuration = Duration(milliseconds: 40);
@@ -471,7 +472,8 @@ class _BoardHitTargetsState extends State<_BoardHitTargets> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     border: isCursor
-                        ? Border.all(color: Colors.white, width: 2)
+                        ? Border.all(
+                            color: AppColors.selectionHighlight, width: 2)
                         : null,
                   ),
                   child: GestureDetector(
@@ -1300,7 +1302,8 @@ class _TileComponent extends PositionComponent {
     if (currentSprite != null) {
       canvas.saveLayer(
         rect,
-        Paint()..color = Colors.white.withValues(alpha: _alpha),
+        Paint()
+          ..color = AppColors.selectionHighlight.withValues(alpha: _alpha),
       );
       currentSprite.render(
         canvas,
@@ -1316,7 +1319,7 @@ class _TileComponent extends PositionComponent {
       canvas.drawRect(
         rect,
         Paint()
-          ..color = Colors.white.withValues(
+          ..color = AppColors.selectionHighlight.withValues(
             alpha: _selectionOverlayAlpha * _alpha,
           ),
       );
@@ -1328,7 +1331,7 @@ class _TileComponent extends PositionComponent {
       text: TextSpan(
         text: '${tile + 1}',
         style: TextStyle(
-          color: Colors.white.withValues(alpha: _alpha),
+          color: AppColors.selectionHighlight.withValues(alpha: _alpha),
           fontSize: size.x * 0.42,
           fontWeight: FontWeight.w700,
         ),

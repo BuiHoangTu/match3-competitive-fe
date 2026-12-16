@@ -13,6 +13,8 @@
 // Route: /result  (see router.dart — MatchResult passed as GoRouter extra)
 
 import 'package:flutter/material.dart';
+
+import '../theme/wild_theme.dart';
 import '../models/match_result.dart';
 
 /// Result screen — displays WIN / LOSE / DRAW and scores.
@@ -135,12 +137,9 @@ class ResultScreen extends StatelessWidget {
     ThemeData theme,
   ) {
     return switch (outcome) {
-      // T-v0.7-05: green.shade800 (#2E7D32) gives 4.87:1 contrast on the
-      // shell surface (#FEF7FF), clearing WCAG AA for both normal and large text.
-      // (shade600 only achieves 3.14:1, which passes AA-large but not AA-normal.)
       MatchOutcome.win => (
           'WIN',
-          Colors.green.shade800,
+          AppColors.secondary,
           Icons.emoji_events_rounded,
         ),
       MatchOutcome.loss => (

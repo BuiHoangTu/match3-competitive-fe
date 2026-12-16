@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/wild_theme.dart';
+
 /// Full-screen startup splash displaying `assets/images/splash_art.jpg` with
 /// a Campfire & Timber loading bar positioned over the bottom foliage band.
 class SplashScreen extends StatefulWidget {
@@ -59,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF161C19),
+      backgroundColor: AppColors.background,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -68,7 +70,7 @@ class _SplashScreenState extends State<SplashScreen>
             fit: BoxFit.cover,
             alignment: Alignment.center,
             errorBuilder: (_, __, ___) => const ColoredBox(
-              color: Color(0xFF161C19),
+              color: AppColors.background,
             ),
           ),
           // Subtle bottom gradient scrim so the loading bar reads cleanly over
@@ -82,8 +84,8 @@ class _SplashScreenState extends State<SplashScreen>
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x00161C19),
-                    Color(0xCC0E1310),
+                    AppColors.scrimTransparent,
+                    AppColors.scrimStrong,
                   ],
                 ),
               ),
@@ -111,7 +113,7 @@ class _SplashScreenState extends State<SplashScreen>
                               const Text(
                                 'Entering the Wild...',
                                 style: TextStyle(
-                                  color: Color(0xFFF4EFE6),
+                                  color: AppColors.foreground,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: 0.4,
@@ -120,7 +122,7 @@ class _SplashScreenState extends State<SplashScreen>
                               Text(
                                 '$pct%',
                                 style: const TextStyle(
-                                  color: Color(0xFFE5A93B),
+                                  color: AppColors.accent,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   fontFeatures: [FontFeature.tabularFigures()],
@@ -132,10 +134,10 @@ class _SplashScreenState extends State<SplashScreen>
                           Container(
                             height: 12,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0E1310),
+                              color: AppColors.supportBackground,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(0xFF2E3B33),
+                                color: AppColors.border,
                                 width: 1,
                               ),
                             ),
@@ -148,8 +150,8 @@ class _SplashScreenState extends State<SplashScreen>
                                   decoration: const BoxDecoration(
                                     gradient: LinearGradient(
                                       colors: [
-                                        Color(0xFFE85D2A),
-                                        Color(0xFFE5A93B),
+                                        AppColors.primary,
+                                        AppColors.accent,
                                       ],
                                     ),
                                   ),

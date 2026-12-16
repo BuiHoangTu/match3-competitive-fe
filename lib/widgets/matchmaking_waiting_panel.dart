@@ -7,6 +7,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../theme/wild_theme.dart';
+
 class MatchmakingWaitingPanel extends StatefulWidget {
   const MatchmakingWaitingPanel({
     super.key,
@@ -82,7 +84,7 @@ class _MatchmakingWaitingPanelState extends State<MatchmakingWaitingPanel> {
         button: true,
         child: Material(
           key: const Key('pvp_queue_bubble'),
-          color: theme.colorScheme.primaryContainer,
+          color: AppColors.surface,
           elevation: 8,
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
