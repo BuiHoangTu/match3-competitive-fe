@@ -1,17 +1,14 @@
 // T-v0.6-A04 — Home / lobby screen (mode select)
 // T-v0.7-01 — Keyboard focus + tab order
 //
-// Displays the three game modes (Practice, vs Bot, vs Human) and a
-// user profile header (display name + avatar placeholder).
+// Shows the wildlife plaza as the lobby, with buildings as the main navigation.
 //
-// Mode button handlers are stubs. Real navigation to the embedded game view
-// lands once T-v0.6-A08a/b/c are complete.
-//
-// Tab order: account button (AppBar) → Practice → vs Bot → vs Human.
+// Tab order starts at account settings and continues through the plaza buildings.
 //
 // Route: /home  (see router.dart)
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
@@ -223,6 +220,61 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _showTrainingOptions() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Training Ground'),
+        content: const Text('Choose how you would like to play.'),
+        actions: [
+          TextButton(
+            key: const Key('practice_button'),
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _runLaunch(widget.onPracticePressed);
+            },
+            child: const Text('Practice'),
+          ),
+          TextButton(
+            key: const Key('vs_bot_button'),
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _runLaunch(
+                widget.onVsBotPressed,
+                dialogLabel: 'Finding bot opponent…',
+              );
+            },
+            child: const Text('vs Bot'),
+          ),
+          FilledButton(
+            key: const Key('vs_human_button'),
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _runPvpLaunch();
+            },
+            child: const Text('vs Human'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showComingSoon(String building) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Coming soon'),
+        content: Text('$building is still being prepared. Check back soon!'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _cancelPvpLaunch() {
     if (!_pvpQueueVisible) return;
     _pvpLaunchGeneration++;
@@ -310,102 +362,152 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    // T-v0.7-01: The whole screen body and AppBar actions share one
-    // FocusTraversalGroup. Account button (AppBar) gets order 1; mode cards
-    // get 2–4 in document order.
+    // Account actions and town buildings share one focus traversal group.
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
       child: Stack(
         children: [
           Scaffold(
-            appBar: AppBar(
-              title: const Text('Match-3 Competitive'),
-              actions: [
-                FocusTraversalOrder(
-                  order: const NumericFocusOrder(1),
-                  child: Semantics(
-                    label: 'Account settings',
-                    button: true,
-                    child: IconButton(
-                      key: const Key('account_button'),
-                      icon: const Icon(Icons.account_circle_outlined),
-                      tooltip: 'Account',
-                      onPressed: widget.onAccountPressed,
+            body: LayoutBuilder(
+              builder: (context, constraints) {
+                final sceneHeight = constraints.maxHeight;
+                final sceneWidth = math.max(
+                  constraints.maxWidth,
+                  sceneHeight * (1671 / 941),
+                );
+                final scaleX = sceneWidth / 1671;
+                final scaleY = sceneHeight / 941;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: sceneWidth,
+                    height: sceneHeight,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          'assets/images/home/background.png',
+                          fit: BoxFit.fill,
+                          semanticLabel: 'Wildlife town plaza at sunset',
+                        ),
+                        _TownBuilding(
+                          key: const Key('town_training_ground'),
+                          label: 'Training Ground',
+                          asset: 'training_ground.png',
+                          left: 105,
+                          top: 45,
+                          width: 475,
+                          height: 335,
+                          scaleX: scaleX,
+                          scaleY: scaleY,
+                          onTap: _showTrainingOptions,
+                        ),
+                        _TownBuilding(
+                          key: const Key('town_pet_shop'),
+                          label: 'Pet Shop',
+                          asset: 'pet_shop.png',
+                          left: 515,
+                          top: 45,
+                          width: 355,
+                          height: 285,
+                          scaleX: scaleX,
+                          scaleY: scaleY,
+                          onTap: () => _showComingSoon('Pet Shop'),
+                        ),
+                        _TownBuilding(
+                          key: const Key('town_wildcorp'),
+                          label: 'Wildcorp',
+                          asset: 'wildcorp.png',
+                          left: 875,
+                          top: 35,
+                          width: 420,
+                          height: 335,
+                          scaleX: scaleX,
+                          scaleY: scaleY,
+                          onTap: () => _showComingSoon('Wildcorp'),
+                        ),
+                        _TownBuilding(
+                          key: const Key('town_mission_hall'),
+                          label: 'Mission Hall',
+                          asset: 'mission_hall.png',
+                          left: 20,
+                          top: 300,
+                          width: 520,
+                          height: 340,
+                          scaleX: scaleX,
+                          scaleY: scaleY,
+                          onTap: () => _showComingSoon('Mission Hall'),
+                        ),
+                        _TownBuilding(
+                          key: const Key('town_food_store'),
+                          label: 'Food Store',
+                          asset: 'food_store.png',
+                          left: 780,
+                          top: 290,
+                          width: 365,
+                          height: 260,
+                          scaleX: scaleX,
+                          scaleY: scaleY,
+                          onTap: () => _showComingSoon('Food Store'),
+                        ),
+                        _TownBuilding(
+                          key: const Key('town_decoration'),
+                          label: 'Decoration',
+                          asset: 'decoration.png',
+                          left: 1190,
+                          top: 300,
+                          width: 465,
+                          height: 350,
+                          scaleX: scaleX,
+                          scaleY: scaleY,
+                          onTap: () => _showComingSoon('Decoration'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 8,
+            left: 16,
+            right: 12,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Wild Match',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: AppColors.foreground,
+                      fontWeight: FontWeight.w800,
+                      shadows: const [
+                        Shadow(color: Colors.black87, blurRadius: 8),
+                      ],
+                    ),
+                  ),
+                ),
+                _PlayerHud(
+                  profile: widget.profile,
+                  userStateFuture: _userStateFuture,
+                ),
+                const SizedBox(width: 4),
+                Semantics(
+                  label: 'Account settings',
+                  button: true,
+                  child: IconButton(
+                    key: const Key('account_button'),
+                    tooltip: 'Account',
+                    onPressed: widget.onAccountPressed,
+                    icon: const Icon(Icons.account_circle_outlined),
+                    color: AppColors.foreground,
+                    style: IconButton.styleFrom(
+                      backgroundColor:
+                          AppColors.supportBackground.withValues(alpha: 0.72),
                     ),
                   ),
                 ),
               ],
-            ),
-            body: SafeArea(
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // User profile header (not interactive)
-                    _ProfileHeader(
-                      profile: widget.profile,
-                      userStateFuture: _userStateFuture,
-                    ),
-                    const SizedBox(height: 32),
-
-                    Text(
-                      'Choose a mode',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Practice — focus order 2
-                    FocusTraversalOrder(
-                      order: const NumericFocusOrder(2),
-                      child: _ModeCard(
-                        key: const Key('practice_button'),
-                        title: 'Practice',
-                        subtitle: 'Solo play — no timer, no opponent',
-                        icon: Icons.self_improvement_rounded,
-                        enabled: !_launching,
-                        onPressed: () => _runLaunch(widget.onPracticePressed),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // vs Bot — focus order 3
-                    FocusTraversalOrder(
-                      order: const NumericFocusOrder(3),
-                      child: _ModeCard(
-                        key: const Key('vs_bot_button'),
-                        title: 'vs Bot',
-                        subtitle: 'Turn-based match against the AI',
-                        icon: Icons.smart_toy_outlined,
-                        enabled: !_launching,
-                        onPressed: () => _runLaunch(
-                          widget.onVsBotPressed,
-                          dialogLabel: 'Finding bot opponent…',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // vs Human — focus order 4
-                    FocusTraversalOrder(
-                      order: const NumericFocusOrder(4),
-                      child: _ModeCard(
-                        key: const Key('vs_human_button'),
-                        title: 'vs Human',
-                        subtitle: 'Online PvP — find an opponent',
-                        icon: Icons.people_alt_outlined,
-                        enabled: !_launching,
-                        onPressed: _runPvpLaunch,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ),
           ),
           if (_pvpQueueVisible && _pvpQueueExpanded)
@@ -458,198 +560,127 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({
-    required this.profile,
-    this.userStateFuture,
+class _TownBuilding extends StatelessWidget {
+  const _TownBuilding({
+    super.key,
+    required this.label,
+    required this.asset,
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+    required this.scaleX,
+    required this.scaleY,
+    required this.onTap,
   });
+
+  final String label;
+  final String asset;
+  final double left;
+  final double top;
+  final double width;
+  final double height;
+  final double scaleX;
+  final double scaleY;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: left * scaleX,
+      top: top * scaleY,
+      width: width * scaleX,
+      height: height * scaleY,
+      child: Semantics(
+        label: label,
+        button: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20 * scaleX),
+            child: Image.asset(
+              'assets/images/home/$asset',
+              fit: BoxFit.contain,
+              semanticLabel: label,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayerHud extends StatelessWidget {
+  const _PlayerHud({required this.profile, required this.userStateFuture});
 
   final UserProfile profile;
   final Future<AccountUserState>? userStateFuture;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
+    final shadow = const [Shadow(color: Colors.black87, blurRadius: 6)];
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         CircleAvatar(
-          radius: 24,
-          backgroundImage: profile.avatarUrl != null
-              ? NetworkImage(profile.avatarUrl!)
-              : null,
-          backgroundColor: theme.colorScheme.primaryContainer,
+          radius: 19,
+          backgroundImage: profile.avatarUrl == null
+              ? null
+              : NetworkImage(profile.avatarUrl!),
+          backgroundColor: AppColors.supportBackground,
           child: profile.avatarUrl == null
               ? Text(
-                  profile.displayName.isNotEmpty
-                      ? profile.displayName[0].toUpperCase()
-                      : '?',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: theme.colorScheme.onPrimaryContainer,
+                  profile.displayName.isEmpty
+                      ? '?'
+                      : profile.displayName[0].toUpperCase(),
+                  style: const TextStyle(
+                    color: AppColors.foreground,
+                    fontWeight: FontWeight.w700,
+                    shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
                   ),
                 )
               : null,
         ),
-        const SizedBox(width: 12),
-        Expanded(
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 150),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 profile.displayName,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.foreground,
+                  fontWeight: FontWeight.w700,
+                  shadows: shadow,
+                ),
               ),
-              _UserStateLine(userStateFuture: userStateFuture),
+              FutureBuilder<AccountUserState>(
+                future: userStateFuture,
+                builder: (context, snapshot) {
+                  final details = snapshot.hasData
+                      ? 'Lv ${snapshot.data!.level} · ${snapshot.data!.coins} coins'
+                      : 'Ready to play';
+                  return Text(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.foreground,
+                      fontSize: 11,
+                      shadows: shadow,
+                    ),
+                  );
+                },
+              ),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _UserStateLine extends StatelessWidget {
-  const _UserStateLine({required this.userStateFuture});
-
-  final Future<AccountUserState>? userStateFuture;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final fallbackStyle = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    final future = userStateFuture;
-    if (future == null) {
-      return Text('Ready to play', style: fallbackStyle);
-    }
-
-    return FutureBuilder<AccountUserState>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return Text('Loading progress', style: fallbackStyle);
-        }
-        if (snapshot.hasError || !snapshot.hasData) {
-          return Text('Ready to play', style: fallbackStyle);
-        }
-        final state = snapshot.data!;
-        final xpInLevel = _xpIntoCurrentLevel(state);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 12,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Lv ${state.level}',
-                  key: const Key('home_level_label'),
-                  style: fallbackStyle?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  '${state.coins} coins',
-                  key: const Key('home_coin_label'),
-                  style: fallbackStyle,
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            SizedBox(
-              width: 180,
-              child: LinearProgressIndicator(
-                key: const Key('home_xp_bar'),
-                minHeight: 5,
-                value: state.expToNext <= 0
-                    ? 0
-                    : (xpInLevel / state.expToNext).clamp(0.0, 1.0),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-int _xpIntoCurrentLevel(AccountUserState state) {
-  var remaining = state.xp;
-  var level = 1;
-  var threshold = 100;
-  while (level < state.level && remaining >= threshold) {
-    remaining -= threshold;
-    level += 1;
-    threshold = 100 * level;
-  }
-  return remaining.clamp(0, state.expToNext).toInt();
-}
-
-class _ModeCard extends StatelessWidget {
-  const _ModeCard({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onPressed,
-    this.enabled = true,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final VoidCallback onPressed;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Semantics(
-      label: '$title mode',
-      button: true,
-      child: Card(
-        clipBehavior: Clip.hardEdge,
-        child: InkWell(
-          onTap: enabled ? onPressed : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-            child: Row(
-              children: [
-                Icon(icon, size: 32, color: AppColors.accent),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.mutedForeground,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.mutedForeground,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
